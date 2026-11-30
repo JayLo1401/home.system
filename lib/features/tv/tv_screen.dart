@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/dashboard_providers.dart' show displayServiceProvider;
 import '../../core/providers.dart';
 import '../../core/ok_long_press.dart';
 import '../../core/remote_keys.dart';
@@ -112,6 +111,10 @@ class _TvScreenState extends ConsumerState<TvScreen> {
 
   late final TvOpenNotifier _open = ref.read(tvOpenProvider.notifier);
 
+  /// The screen's refresh rate (see ScreenFrameRate) - read in initState,
+  /// dispose still needs it.
+  late final ScreenFrameRate _frameRate = ref.read(screenFrameRateProvider);
+
   /// HbbTV (red key) is open over this receiver channel - see [HbbtvOverlay].
   String? _hbbtvFor;
   final _hbbtvKey = GlobalKey<HbbtvOverlayState>();
@@ -156,6 +159,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
   void initState() {
     super.initState();
     _lifecycle;
+    _frameRate;
     // Timeshift's settings loaded before the first channel starts.
     ref.read(tvTimeshiftProvider);
     ref.read(tvTimeshiftMemoryProvider);
@@ -205,7 +209,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     Future.microtask(() => open.set(false));
     _generation++;
     _lifecycle.dispose();
-    _setFrameRate(0);
+    _frameRate.tvPlaying = false;
     _player?.dispose();
     _session?.close();
     _infoTimer?.cancel();
@@ -526,8 +530,9 @@ class _TvScreenState extends ConsumerState<TvScreen> {
         setState(() => _link = null);
         _showInfo();
       });
-      // European TV is 25/50 Hz: the screen to 50 Hz (Einstellungen → TV).
-      _setFrameRate(ref.read(tvViewProvider).matchFrameRate ? 50 : 0);
+      // European TV is 25/50 Hz: the screen to 50 Hz ("Beim Fernsehen",
+      // Einstellungen → TV; "Immer 50 Hz" is there already).
+      _frameRate.tvPlaying = true;
     } catch (e) {
       mark('kein Bild: $e');
       unawaited(player.dispose());
@@ -536,26 +541,12 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     }
   }
 
-  /// The refresh rate asked for last - asked again only when it changes.
-  double _frameRate = 0;
-
-  /// The screen's refresh rate (Android; see DisplayService.setFrameRate):
-  /// 50 for receiver channels, 0 = the system's (Internet-TV, leaving).
-  void _setFrameRate(double fps) {
-    if (fps == _frameRate) return;
-    _frameRate = fps;
-    unawaited(ref.read(displayServiceProvider).setFrameRate(fps).catchError((Object e) {
-      debugPrint('TV frame rate: $e');
-      return 0.0;
-    }));
-  }
-
   /// An Internet-TV channel: straight from the internet, no receiver -
   /// its streams in turn (best first) until one shows a picture.
   Future<void> _tuneIptv(IptvChannel channel) async {
     final t = context.l10n;
-    // Internet streams come in any rate - the system decides.
-    _setFrameRate(0);
+    // The refresh rate stays as it is: switching back and forth would turn
+    // the picture black each time (European streams are mostly 50 Hz too).
     // The receiver channel's "Als Nächstes" goes with it.
     _nextUpHide?.cancel();
     _nextUp = null;

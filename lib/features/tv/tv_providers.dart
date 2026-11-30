@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/dashboard_providers.dart' show displayServiceProvider;
 import '../../core/providers.dart';
+import '../../core/system_providers.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../../data/services/display_service.dart';
 import '../../data/services/enigma2_service.dart';
 import 'tv_channel_order.dart';
 
@@ -80,6 +83,79 @@ class TvViewNotifier extends Notifier<TvViewSettings> {
 }
 
 final tvViewProvider = NotifierProvider<TvViewNotifier, TvViewSettings>(TvViewNotifier.new);
+
+/// The screen's refresh rate (Android; see [TvFrameRate]): 50 Hz as long as
+/// Home System is in front with "Immer 50 Hz" (TV on), only while TV plays a
+/// receiver channel with "Beim Fernsehen" ([tvPlaying], set by TvScreen),
+/// otherwise the device's own. Asks only when it changes - every switch can
+/// turn the picture black for a moment.
+class ScreenFrameRate {
+  ScreenFrameRate(this._display);
+
+  final DisplayService _display;
+  TvFrameRate _mode = TvFrameRate.off;
+  bool _tvOn = false;
+  bool _tvPlaying = false;
+
+  /// The settings are read - before, nothing is switched (no 50 Hz from
+  /// the defaults that the device's settings turn off again a moment later).
+  bool _ready = false;
+  double _asked = 0;
+
+  void start({required TvFrameRate mode, required bool tvOn}) {
+    _mode = mode;
+    _tvOn = tvOn;
+    _ready = true;
+    _apply();
+  }
+
+  set mode(TvFrameRate value) {
+    _mode = value;
+    _apply();
+  }
+
+  set tvOn(bool value) {
+    _tvOn = value;
+    _apply();
+  }
+
+  /// A receiver channel shows (true) - TV left (false).
+  set tvPlaying(bool value) {
+    _tvPlaying = value;
+    _apply();
+  }
+
+  void _apply() {
+    if (!_ready) return;
+    final fps = switch (_mode) {
+      TvFrameRate.always => _tvOn ? 50.0 : 0.0,
+      TvFrameRate.tv => _tvPlaying ? 50.0 : 0.0,
+      TvFrameRate.off => 0.0,
+    };
+    if (fps == _asked) return;
+    _asked = fps;
+    unawaited(_display.setFrameRate(fps).catchError((Object e) {
+      debugPrint('Screen frame rate: $e');
+      return 0.0;
+    }));
+  }
+}
+
+/// app.dart watches it from the start - "Immer 50 Hz" switches once there.
+final screenFrameRateProvider = Provider<ScreenFrameRate>((ref) {
+  final rate = ScreenFrameRate(ref.read(displayServiceProvider));
+  ref.listen(tvViewProvider.select((v) => v.frameRate), (_, mode) => rate.mode = mode);
+  ref.listen(systemPartsProvider.select((p) => p.tv), (_, on) => rate.tvOn = on);
+  final repo = ref.read(settingsRepositoryProvider);
+  unawaited(() async {
+    try {
+      rate.start(mode: (await repo.getTvView()).frameRate, tvOn: await repo.getTvEnabled());
+    } catch (e) {
+      debugPrint('Screen frame rate: settings not read: $e');
+    }
+  }());
+  return rate;
+});
 
 /// The channels (service references) whose stream came scrambled - the
 /// receiver is switched to them right away next time, without waiting for

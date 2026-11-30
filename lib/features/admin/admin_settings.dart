@@ -32,7 +32,7 @@ import '../browser/browser_settings.dart';
 import '../dashboard/dashboard_mini_player.dart' show dashboardPopupPositionLabel;
 import '../launcher/launcher_providers.dart';
 import '../settings/ha_settings_screen.dart' show haLinkStatusText;
-import '../settings/settings_screen.dart' show tvListTextLabel;
+import '../settings/settings_screen.dart' show tvFrameRateLabel, tvListTextLabel;
 import '../tv/tv_providers.dart';
 import '../tv/tv_reminder_providers.dart' show tvReminderLeadProvider;
 import '../tv/tv_timeshift.dart' show TvTimeshiftMode, TvTimeshiftStore, tvTimeshiftMinuteChoices, tvTimeshiftProvider;
@@ -572,12 +572,17 @@ class AdminSettings implements AdminSettingsSource {
             ),
             if (Platform.isAndroid)
               _Setting(
-                id: 'tvMatchFrameRate',
+                id: 'tvFrameRate',
                 label: l.settingsTvFrameRate,
                 help: l.settingsTvFrameRateHelp,
-                type: 'bool',
-                get: () => tvView.matchFrameRate,
-                set: (v) => setTvView((t) => t.copyWith(matchFrameRate: _bool(v) ?? true)),
+                type: 'choice',
+                options: [for (final rate in TvFrameRate.values) (rate.name, tvFrameRateLabel(l, rate))],
+                get: () => tvView.frameRate.name,
+                set: (v) {
+                  final rate = TvFrameRate.values.where((r) => r.name == v).firstOrNull;
+                  if (rate == null) return Future.value(l.adminInvalidValue);
+                  return setTvView((t) => t.copyWith(frameRate: rate));
+                },
               ),
           ],
         ),

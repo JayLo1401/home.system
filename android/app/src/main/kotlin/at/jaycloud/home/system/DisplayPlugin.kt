@@ -45,6 +45,9 @@ class DisplayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
     private val main = Handler(Looper.getMainLooper())
     private var brightness: BrightnessController? = null
 
+    /** The frame rate last asked for (setFrameRate) - again for a new window. */
+    private var wantedFps = 0.0
+
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private val pendingSpeech = mutableListOf<String>()
@@ -112,6 +115,14 @@ class DisplayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
         binding.addRequestPermissionsResultListener(this)
         MotionService.dimHandler = { on -> main.post { setDimmed(on) } }
         brightness?.attach(binding.activity)
+        // A new window (the activity made again) starts at the device's rate.
+        if (wantedFps > 0.0) {
+            try {
+                applyFrameRate(wantedFps)
+            } catch (e: Exception) {
+                Log.w(TAG, "frame rate", e)
+            }
+        }
     }
 
     /** Darkened: lowest brightness, and Dart lays a black page over everything. */
@@ -244,17 +255,18 @@ class DisplayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
                 speak(call.argument<String>("text") ?: "")
                 result.success(null)
             }
-            // Home System in front again (from another app, or the display off).
             "setFrameRate" -> {
                 // Never fatal: a box that can't switch simply stays as it is.
+                wantedFps = call.argument<Double>("fps") ?: 0.0
                 val hz = try {
-                    applyFrameRate(call.argument<Double>("fps") ?: 0.0)
+                    applyFrameRate(wantedFps)
                 } catch (e: Exception) {
                     Log.w(TAG, "frame rate", e)
                     0.0
                 }
                 result.success(hz)
             }
+            // Home System in front again (from another app, or the display off).
             "bringToFront" -> {
                 MotionService.wake(appContext)
                 result.success(true)

@@ -5761,11 +5761,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'The channel list sits in the middle with the marked channel\'s programme, description and what comes next always beside it. OK on the channel on air goes back to the picture (or tunes it again if it shows no picture). Off: the channel list at the side as before.';
 
   @override
-  String get settingsTvFrameRate => 'Match refresh rate (50 Hz)';
+  String get settingsTvFrameRate => 'Refresh rate';
+
+  @override
+  String get settingsTvFrameRateAlways => 'Always 50 Hz';
+
+  @override
+  String get settingsTvFrameRateTv => 'While watching TV';
+
+  @override
+  String get settingsTvFrameRateOff => 'Off (device setting)';
 
   @override
   String get settingsTvFrameRateHelp =>
-      'While a receiver channel plays, the screen switches to 50 Hz – like the TV signal. Otherwise a 60 Hz TV shows every fifth picture twice (slight judder on pans and tickers). The picture may go black briefly when TV starts; switching channels doesn\'t. Leaving TV gives the device\'s own setting back.';
+      'TV has 50 pictures per second. A screen at 60 Hz shows every fifth picture twice (slight judder on pans and tickers). Every refresh rate switch turns the picture black for a few seconds. “Always 50 Hz”: the screen stays at 50 Hz as long as Home System is on screen – it only switches at the start and when going to other apps. “While watching TV”: only while a receiver channel plays – the picture goes black briefly when TV starts and ends. No switching at all: set 50 Hz on the device itself (Android settings → Display) and choose “Off” here.';
 
   @override
   String get systemStartDashboard => 'Show Smart Home (wall tablet)';

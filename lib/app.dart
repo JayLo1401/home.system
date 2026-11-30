@@ -21,6 +21,7 @@ import 'core/theme.dart';
 import 'features/launcher/launcher_navigation.dart';
 import 'features/launcher/launcher_providers.dart' show appNavigatorKey;
 import 'features/splash/splash_screen.dart';
+import 'features/tv/tv_providers.dart' show screenFrameRateProvider;
 import 'features/tv/tv_reminder_providers.dart' show tvReminderControllerProvider;
 import 'l10n/l10n.dart';
 
@@ -60,6 +61,8 @@ class HomeSystemApp extends ConsumerWidget {
     ref.watch(haLinkControllerProvider);
     // TV: the notes of the programmes marked in the guide.
     ref.watch(tvReminderControllerProvider);
+    // TV: the screen's refresh rate ("Immer 50 Hz" from the start).
+    ref.watch(screenFrameRateProvider);
     return MaterialApp(
       title: 'Home System',
       navigatorKey: appNavigatorKey,

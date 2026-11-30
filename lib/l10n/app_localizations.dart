@@ -9721,13 +9721,31 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTvFrameRate.
   ///
   /// In de, this message translates to:
-  /// **'Bildwiederholrate anpassen (50 Hz)'**
+  /// **'Bildwiederholrate'**
   String get settingsTvFrameRate;
+
+  /// No description provided for @settingsTvFrameRateAlways.
+  ///
+  /// In de, this message translates to:
+  /// **'Immer 50 Hz'**
+  String get settingsTvFrameRateAlways;
+
+  /// No description provided for @settingsTvFrameRateTv.
+  ///
+  /// In de, this message translates to:
+  /// **'Beim Fernsehen'**
+  String get settingsTvFrameRateTv;
+
+  /// No description provided for @settingsTvFrameRateOff.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus (Einstellung des Geräts)'**
+  String get settingsTvFrameRateOff;
 
   /// No description provided for @settingsTvFrameRateHelp.
   ///
   /// In de, this message translates to:
-  /// **'Während ein Sender vom Receiver läuft, schaltet der Bildschirm auf 50 Hz – wie das Fernsehsignal. Sonst zeigt ein Fernseher mit 60 Hz jedes fünfte Bild doppelt (leichtes Ruckeln bei Schwenks und Laufschrift). Beim Einschalten von TV kann das Bild kurz schwarz werden; Umschalten zwischen Sendern bleibt ohne. Beim Verlassen von TV gilt wieder die Einstellung des Geräts.'**
+  /// **'Fernsehen hat 50 Bilder pro Sekunde. Ein Bildschirm mit 60 Hz zeigt jedes fünfte Bild doppelt (leichtes Ruckeln bei Schwenks und Laufschrift). Jede Umschaltung der Hz lässt das Bild ein paar Sekunden schwarz werden. „Immer 50 Hz“: der Bildschirm bleibt auf 50 Hz, solange Home System zu sehen ist – umgeschaltet wird nur beim Start und beim Wechsel in andere Apps. „Beim Fernsehen“: nur während ein Sender vom Receiver läuft – das Bild wird beim Einschalten und Verlassen von TV kurz schwarz. Ohne Umschaltung überhaupt: am Gerät selbst 50 Hz einstellen (Android-Einstellungen → Display) und hier „Aus“.'**
   String get settingsTvFrameRateHelp;
 
   /// No description provided for @systemStartDashboard.
