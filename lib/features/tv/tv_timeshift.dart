@@ -529,19 +529,27 @@ class TvTimeshiftPlayer implements TvPlayer {
     _ticker?.cancel();
     _seekTimer?.cancel();
     _messageTimer?.cancel();
-    await _subscription?.cancel();
     _buffer.problem.removeListener(_onProblem);
     final current = _current.value;
     _unfollow(current);
-    await _disposePlayer(current);
-    if (!identical(current, _live)) await _disposePlayer(_live);
+    // All at once - the buffer stops filling (in memory, on this device or
+    // the NAS) even if a player or the server takes its time to close.
     final server = _server;
-    if (server != null) {
+    Future<void> guarded(Future<void> Function() close) async {
       try {
-        await (await server).close();
-      } catch (_) {}
+        await close();
+      } catch (e) {
+        debugPrint('Timeshift: close: $e');
+      }
     }
-    await _buffer.close();
+
+    await Future.wait([
+      guarded(() async => _subscription?.cancel()),
+      guarded(_buffer.close),
+      guarded(() => _disposePlayer(current)),
+      if (!identical(current, _live)) guarded(() => _disposePlayer(_live)),
+      if (server != null) guarded(() async => (await server).close()),
+    ]);
     // The notifiers stay (no listener may be left on a disposed one while
     // the screen lets go of this player); they go with it.
   }

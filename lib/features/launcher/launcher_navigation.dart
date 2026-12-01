@@ -7,6 +7,11 @@ import 'launcher_screen.dart';
 
 const _launcherRouteName = '/launcher';
 
+/// Called first by [showLauncherWith] (Home key, Pos1, Home Assistant, ...):
+/// TV ends its picture, stream and timeshift at once - not only once its
+/// page is gone after the transition.
+final launcherLeaveHooks = <VoidCallback>{};
+
 /// Opens the launcher over Radio (closing whatever else is open on top
 /// of it) - or, when it's already open, goes back to it.
 void showLauncher(WidgetRef ref) => showLauncherWith(ref.read);
@@ -17,6 +22,13 @@ typedef ProviderReader = T Function<T>(ProviderListenable<T> provider);
 
 /// [showLauncher] with any [read].
 void showLauncherWith(ProviderReader read) {
+  for (final hook in launcherLeaveHooks.toList()) {
+    try {
+      hook();
+    } catch (e) {
+      debugPrint('showLauncher: $e');
+    }
+  }
   final nav = appNavigatorKey.currentState;
   if (nav == null) return;
   if (read(launcherVisibleProvider)) {

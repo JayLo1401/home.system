@@ -13,7 +13,7 @@ import '../../data/models/iptv_channel.dart';
 import '../../data/services/enigma2_service.dart';
 import '../../data/services/tv_stream_session.dart';
 import '../../l10n/l10n.dart';
-import '../launcher/launcher_navigation.dart' show showLauncher;
+import '../launcher/launcher_navigation.dart' show launcherLeaveHooks, showLauncher;
 import '../home/connection_chain.dart' show ConnectionChain, LinkState, LinkView;
 import '../settings/settings_screen.dart';
 import '../settings/tv_settings_screen.dart';
@@ -161,7 +161,47 @@ class _TvScreenState extends ConsumerState<TvScreen> {
   void _onAppHidden() {
     if (!mounted) return;
     debugPrint('TV: app hidden - TV ends');
-    showLauncher(ref);
+    _exitToHome();
+  }
+
+  /// TV is over (Home, Esc, "TV beenden", out of sight): nothing plays,
+  /// streams or fills the timeshift any more - at once, not only when the
+  /// page is gone after its transition.
+  bool _ended = false;
+
+  void _stopAll({bool rebuild = true}) {
+    if (_ended) return;
+    _ended = true;
+    _generation++;
+    final player = _player, session = _session;
+    _player = null;
+    _session = null;
+    _frameRate.tvPlaying = false;
+    _infoTimer?.cancel();
+    _digitTimer?.cancel();
+    _nextUpCheck?.cancel();
+    _nextUpHide?.cancel();
+    if (rebuild && mounted) {
+      setState(() {
+        _loading = false;
+        _link = null;
+        _hbbtvFor = null;
+      });
+    }
+    // Each on its own: one that hangs mustn't keep the others going.
+    if (player != null) {
+      unawaited(player.dispose().catchError((Object e) => debugPrint('TV: player: $e')));
+    }
+    if (session != null) {
+      unawaited(session.close().catchError((Object e) => debugPrint('TV: stream: $e')));
+    }
+  }
+
+  /// Esc, Home, "TV beenden", Back with no channel before: TV ends, the
+  /// launcher shows.
+  void _exitToHome() {
+    _stopAll();
+    if (mounted) showLauncher(ref);
   }
 
   @override
@@ -169,6 +209,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     super.initState();
     _lifecycle;
     _frameRate;
+    launcherLeaveHooks.add(_stopAll);
     // Timeshift's settings loaded before the first channel starts.
     ref.read(tvTimeshiftProvider);
     ref.read(tvTimeshiftMemoryProvider);
@@ -218,13 +259,8 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     Future.microtask(() => open.set(false));
     _generation++;
     _lifecycle.dispose();
-    _frameRate.tvPlaying = false;
-    _player?.dispose();
-    _session?.close();
-    _infoTimer?.cancel();
-    _digitTimer?.cancel();
-    _nextUpCheck?.cancel();
-    _nextUpHide?.cancel();
+    launcherLeaveHooks.remove(_stopAll);
+    _stopAll(rebuild: false);
     _noteTimer?.cancel();
     _focus.dispose();
     super.dispose();
@@ -360,6 +396,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
   /// tuner); while it's on, it's switched to an encrypted channel (or one on
   /// another band) if Einstellungen → TV allow it.
   Future<void> _tune(E2Channel channel) async {
+    if (_ended) return;
     final config = _config;
     final service = ref.read(enigma2ServiceProvider);
     if (config == null || service == null) return;
@@ -554,6 +591,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
   /// An Internet-TV channel: straight from the internet, no receiver -
   /// its streams in turn (best first) until one shows a picture.
   Future<void> _tuneIptv(IptvChannel channel) async {
+    if (_ended) return;
     final t = context.l10n;
     // The refresh rate stays as it is: switching back and forth would turn
     // the picture black each time (European streams are mostly 50 Hz too).
@@ -858,9 +896,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
         child: ListTile(leading: const Icon(Icons.logout), title: Text(context.l10n.tvLeave)),
       );
 
-  void _leave() {
-    if (mounted) Navigator.of(context).pop();
-  }
+  void _leave() => _exitToHome();
 
   /// The options key on an Internet-TV channel: into / out of the
   /// favorites, find channels, sound track.
@@ -1119,7 +1155,9 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     final key = event.logicalKey;
     // The channel list is open but hasn't got the focus yet: the keys
     // mustn't switch channels behind it (Back/Esc still closes it).
-    if (_listVisible) return key == LogicalKeyboardKey.escape ? KeyEventResult.ignored : KeyEventResult.handled;
+    if (_listVisible) {
+      return key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.home ? KeyEventResult.ignored : KeyEventResult.handled;
+    }
     // Timeshift: pause, rewind, back to live (see TvTimeshiftPlayer).
     if (_player case final TvTimeshiftPlayer ts when _iptv == null && ts.handleKey(event)) return KeyEventResult.handled;
     if (key == LogicalKeyboardKey.mediaRecord) {
@@ -1334,105 +1372,121 @@ class _TvScreenState extends ConsumerState<TvScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _onBack();
       },
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: config == null || iptv == null
-            ? const Center(child: CircularProgressIndicator())
-            : notSetUp
-                ? _NotSetUp(onInternetTv: _openBrowse)
-                : Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      OkLongPress(
-                        // A number typed: OK switches to it at once; else
-                        // the banner shows - or, showing, closes.
-                        onTap: () => _digitGo != null
-                            ? _digitGo!()
-                            : _bannerShown
-                                ? _hideInfo()
-                                : _showInfo(),
-                        onLongPress: _openOptions,
-                        child: Focus(
-                          focusNode: _focus,
-                          autofocus: true,
-                          onKeyEvent: _onKey,
-                          // The mouse on the PC: click = channel list, right
-                          // click = programme / sound track.
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => setState(() => _listVisible = true),
-                            onSecondaryTap: _openOptions,
-                            child: player != null ? player.view() : const SizedBox.expand(),
+      // Esc (PC) and Home / Pos1 anywhere in TV - the picture, the channel
+      // list: TV ends and the launcher shows (the remote's Back switches to
+      // the channel before). HbbTV and moving a channel take Esc first.
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (node, event) {
+          if (event is! KeyDownEvent) return KeyEventResult.ignored;
+          final key = event.logicalKey;
+          if (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.home || key == LogicalKeyboardKey.browserHome) {
+            _exitToHome();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: config == null || iptv == null
+              ? const Center(child: CircularProgressIndicator())
+              : notSetUp
+                  ? _NotSetUp(onInternetTv: _openBrowse)
+                  : Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        OkLongPress(
+                          // A number typed: OK switches to it at once; else
+                          // the banner shows - or, showing, closes.
+                          onTap: () => _digitGo != null
+                              ? _digitGo!()
+                              : _bannerShown
+                                  ? _hideInfo()
+                                  : _showInfo(),
+                          onLongPress: _openOptions,
+                          child: Focus(
+                            focusNode: _focus,
+                            autofocus: true,
+                            onKeyEvent: _onKey,
+                            // The mouse on the PC: click = channel list, right
+                            // click = programme / sound track.
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => setState(() => _listVisible = true),
+                              onSecondaryTap: _openOptions,
+                              child: player != null ? player.view() : const SizedBox.expand(),
+                            ),
                           ),
                         ),
-                      ),
-                      TvTuningOverlay(visible: tuning),
-                      // Tuning and its errors show in the banner (the
-                      // connection setup), the tuning animation above.
-                      if ((_stopped || (_error != null && !hasChannel)) && !_listVisible)
-                        Center(
-                          child: _Message(
-                            icon: _stopped ? Icons.pause_circle_outline : Icons.signal_wifi_bad,
-                            text: _stopped ? context.l10n.tvPaused : _error!,
+                        TvTuningOverlay(visible: tuning),
+                        // Tuning and its errors show in the banner (the
+                        // connection setup), the tuning animation above.
+                        if ((_stopped || (_error != null && !hasChannel)) && !_listVisible)
+                          Center(
+                            child: _Message(
+                              icon: _stopped ? Icons.pause_circle_outline : Icons.signal_wifi_bad,
+                              text: _stopped ? context.l10n.tvPaused : _error!,
+                            ),
                           ),
-                        ),
-                      if (_note != null)
-                        Positioned(
-                          top: 40,
-                          left: 0,
-                          right: 0,
-                          child: Center(child: _Message(icon: Icons.info_outline, text: _note!)),
-                        ),
-                      if (_digits.isNotEmpty)
-                        Positioned(
-                          top: 32,
-                          right: 40,
-                          child: Text(_digits,
-                              style: const TextStyle(color: Colors.white, fontSize: 64, fontWeight: FontWeight.bold, shadows: [Shadow(blurRadius: 12)])),
-                        ),
-                      if (player case final TvTimeshiftPlayer ts when !_listVisible)
-                        Positioned(top: 32, left: 40, child: TvTimeshiftIndicator(player: ts)),
-                      if (_nextUp != null && !_listVisible)
-                        Positioned(
-                          top: 32,
-                          right: 40,
-                          child: _NextUpNote(event: _nextUp!, config: config, channel: _current),
-                        ),
-                      if (banner != null && !_listVisible)
-                        Positioned(left: 0, right: 0, bottom: 0, child: banner),
-                      // The channel list ends above the info bar, which stays
-                      // up (and never takes the focus) while the list is open.
-                      if (_listVisible)
-                        Positioned.fill(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                child: listInfo
-                                    ? channelList ?? const SizedBox.shrink()
-                                    : Align(
-                                        alignment: Alignment.centerRight,
-                                        child: SizedBox(width: 620, height: double.infinity, child: channelList ?? const SizedBox.shrink()),
-                                      ),
-                              ),
-                              ?banner,
-                            ],
+                        if (_note != null)
+                          Positioned(
+                            top: 40,
+                            left: 0,
+                            right: 0,
+                            child: Center(child: _Message(icon: Icons.info_outline, text: _note!)),
                           ),
-                        ),
-                      if (_hbbtvFor != null && _hbbtvFor == _current?.ref && _iptv == null)
-                        Positioned.fill(
-                          child: HbbtvOverlay(
-                            key: _hbbtvKey,
-                            config: config,
-                            channel: _current!,
-                            tap: _session?.tap,
-                            onClose: _closeHbbtv,
-                            onLive: _hbbtvLive,
-                            isHbbtvKey: (k) => ref.read(remoteKeysProvider).matches(RemoteAction.hbbtv, k),
+                        if (_digits.isNotEmpty)
+                          Positioned(
+                            top: 32,
+                            right: 40,
+                            child: Text(_digits,
+                                style: const TextStyle(color: Colors.white, fontSize: 64, fontWeight: FontWeight.bold, shadows: [Shadow(blurRadius: 12)])),
                           ),
-                        ),
-                    ],
-                  ),
+                        if (player case final TvTimeshiftPlayer ts when !_listVisible)
+                          Positioned(top: 32, left: 40, child: TvTimeshiftIndicator(player: ts)),
+                        if (_nextUp != null && !_listVisible)
+                          Positioned(
+                            top: 32,
+                            right: 40,
+                            child: _NextUpNote(event: _nextUp!, config: config, channel: _current),
+                          ),
+                        if (banner != null && !_listVisible)
+                          Positioned(left: 0, right: 0, bottom: 0, child: banner),
+                        // The channel list ends above the info bar, which stays
+                        // up (and never takes the focus) while the list is open.
+                        if (_listVisible)
+                          Positioned.fill(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  child: listInfo
+                                      ? channelList ?? const SizedBox.shrink()
+                                      : Align(
+                                          alignment: Alignment.centerRight,
+                                          child: SizedBox(width: 620, height: double.infinity, child: channelList ?? const SizedBox.shrink()),
+                                        ),
+                                ),
+                                ?banner,
+                              ],
+                            ),
+                          ),
+                        if (_hbbtvFor != null && _hbbtvFor == _current?.ref && _iptv == null)
+                          Positioned.fill(
+                            child: HbbtvOverlay(
+                              key: _hbbtvKey,
+                              config: config,
+                              channel: _current!,
+                              tap: _session?.tap,
+                              onClose: _closeHbbtv,
+                              onLive: _hbbtvLive,
+                              isHbbtvKey: (k) => ref.read(remoteKeysProvider).matches(RemoteAction.hbbtv, k),
+                            ),
+                          ),
+                      ],
+                    ),
+        ),
       ),
     );
   }

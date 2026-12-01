@@ -95,7 +95,8 @@ einem Test-Receiver ohne Livebild.
 - Hoch/runter öffnet die Senderliste, Kanaltasten, ⏪/⏩ oder Ziffern schalten
   direkt um; OK zeigt oder schließt das Info-Banner, Zurück springt zum vorher
   gesehenen Sender, ☰ bzw. OK lang öffnet die Optionen (Programmführer,
-  Aufnehmen, TV beenden).
+  Aufnehmen, TV beenden). Home (am PC auch Esc/Pos1) beendet TV ganz – Bild,
+  Stream vom Receiver und Timeshift – und zeigt Home.
 - Info-Banner mit Jetzt/Danach und Fortschritt; **„Als Nächstes“**-Hinweis kurz vor
   der nächsten Sendung (Vorlauf und Anzeigedauer einstellbar, Standard 5 Minuten
   vorher, 30 Sekunden).
