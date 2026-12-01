@@ -582,8 +582,6 @@
     }
   },
   "iptvEmptyList": "Noch keine Internet-TV-Sender. Oben „Sender suchen“: dort spielt OK einen Sender, ★ nimmt ihn in diese Liste auf.",
-  "iptvChannelListKeyHint": "OK abspielen (laufender Sender: Info)  ·  → Optionen (verschieben, entfernen)  ·  ← schließen",
-  "iptvChannelListInfoKeyHint": "OK abspielen (laufender Sender: zurück zum Bild)  ·  → Optionen (verschieben, entfernen)  ·  ← schließen",
   "iptvMove": "Verschieben",
   "iptvMoveHint": "↑/↓ verschieben  ·  OK fertig",
   "iptvChangeNumber": "Nummer ändern…",
@@ -610,12 +608,9 @@
   },
   "iptvNoGuide": "Kein Programmführer für Internet-TV",
   "iptvNoGuideSentence": "Für Internet-TV-Sender gibt es keinen Programmführer.",
-  "iptvBannerKeyHint": "{channelListKey} Senderliste  ·  {optionsKey} Optionen",
+  "iptvBannerKeyHint": "↑/↓ Senderliste  ·  {optionsKey} Optionen  ·  Zurück voriger Sender",
   "@iptvBannerKeyHint": {
     "placeholders": {
-      "channelListKey": {
-        "type": "String"
-      },
       "optionsKey": {
         "type": "String"
       }
@@ -3820,13 +3815,10 @@
   },
   "tvNotSetUpIntro": "Fernsehen vom eigenen Sat-Receiver: Senderlisten, Senderlogos und Programmführer kommen direkt vom Enigma2-Receiver (z. B. GigaBlue, VU+, Dreambox mit OpenWebif) im Heimnetz.",
   "tvSetUpReceiver": "Receiver einrichten",
-  "tvBannerKeyHint": "{channelListKey} Senderliste  ·  {guideKey} Programm  ·  {optionsKey} oder OK lang Optionen",
+  "tvBannerKeyHint": "↑/↓ Senderliste  ·  {guideKey} Programm  ·  {optionsKey} oder OK lang Optionen  ·  Zurück voriger Sender",
   "@tvBannerKeyHint": {
     "description": "Key hint in the info banner; the placeholders are the names of the assigned remote keys.",
     "placeholders": {
-      "channelListKey": {
-        "type": "String"
-      },
       "guideKey": {
         "type": "String"
       },
@@ -3841,8 +3833,6 @@
   "@tvThen": {
     "description": "Before the start time and title of the programme after the current one."
   },
-  "tvChannelListKeyHint": "OK abspielen (laufender Sender: Info)  ·  OK lang Optionen (verschieben)  ·  → Programm  ·  ← schließen",
-  "tvChannelListInfoKeyHint": "OK abspielen (laufender Sender: zurück zum Bild)  ·  OK lang Optionen (verschieben)  ·  → Programm  ·  ← schließen",
   "tvListOnAir": "Läuft gerade – OK zurück zum Bild",
   "@tvListOnAir": {
     "description": "Channel list with info: the channel on air plays fine, OK closes the list."
@@ -4043,6 +4033,7 @@
   "tvReminderSettingsHeading": "Erinnerungen",
   "tvReminderSettingsHelp": "Im Programmführer markiert langes OK eine kommende Sendung (in der Sendungsliste eines Kanals: OK) - auch mehrere zur selben Zeit. Kurz vor Beginn erscheint ein Hinweis: bei einer Sendung schaltet TV nach 30 Sekunden von selbst um, bei mehreren wählt man.",
   "tvReminderLead": "Hinweis vor Beginn",
+  "tvLeave": "TV beenden",
   "tvRecSettingsTitle": "Aufnahmen & Timeshift",
   "tvRecRecordingsTitle": "Aufnahmen",
   "tvRecTimersTitle": "Geplante Aufnahmen",
@@ -4181,5 +4172,7 @@
   "tvShiftNasFolderMissing": "Ordner nicht gewählt - Einstellungen → NAS",
   "tvShiftMaxMinutes": "Höchstens zurück",
   "tvShiftMaxMinutesHelp": "Älteres wird laufend gelöscht, beim Umschalten und Verlassen alles. Kommt der Speicher nicht nach, geht es im Arbeitsspeicher weiter.",
-  "tvShiftKeysHelp": "Fernbedienung: ⏯ hält an und spielt weiter, ‹‹ spult eine Minute zurück, ‹ › zehn Sekunden (solange nicht live), ›› vor - bis Live, Stopp springt zu Live."
+  "tvShiftKeysHelp": "Fernbedienung: ⏯ hält an und spielt weiter, ‹‹ spult eine Minute zurück, ‹ › zehn Sekunden (solange nicht live), ›› vor - bis Live, Stopp springt zu Live.",
+  "tvRecNoFolder": "Kein Aufnahmen-Ordner eingerichtet",
+  "tvRecNoFolderHint": "Zum Aufnehmen zuerst den Aufnahmen-Ordner einrichten: Einstellungen → TV → Aufnahmen & Timeshift"
 }

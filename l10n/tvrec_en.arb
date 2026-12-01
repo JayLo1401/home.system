@@ -71,5 +71,7 @@
   "tvShiftNasFolderMissing": "Folder not chosen - Settings → NAS",
   "tvShiftMaxMinutes": "Rewind at most",
   "tvShiftMaxMinutesHelp": "Older parts are deleted continuously, everything when switching or leaving. If the storage can't keep up, it continues in memory.",
-  "tvShiftKeysHelp": "Remote: ⏯ pauses and resumes, ‹‹ rewinds a minute, ‹ › ten seconds (while not live), ›› forward - up to live, Stop jumps to live."
+  "tvShiftKeysHelp": "Remote: ⏯ pauses and resumes, ‹‹ rewinds a minute, ‹ › ten seconds (while not live), ›› forward - up to live, Stop jumps to live.",
+  "tvRecNoFolder": "No recordings folder set up",
+  "tvRecNoFolderHint": "To record, set up the recordings folder first: Settings → TV → Recordings & timeshift"
 }

@@ -28,6 +28,7 @@ import 'tv_guide_screen.dart';
 import 'tv_player.dart';
 import 'tv_programme_actions.dart';
 import 'tv_providers.dart';
+import 'tv_recording_providers.dart' show tvRecordingFolderSetProvider;
 import 'tv_recordings_screen.dart';
 import 'tv_reminder_providers.dart';
 import 'tv_signal_badge.dart';
@@ -90,6 +91,14 @@ class _TvScreenState extends ConsumerState<TvScreen> {
   int _generation = 0;
 
   bool _infoVisible = false;
+
+  /// The banner closed by hand (OK / Back) - it stays away while the
+  /// channel still tunes, until the next switch or OK.
+  bool _bannerDismissed = false;
+
+  /// The channel played before the one on air (an [E2Channel] or an
+  /// [IptvChannel]) - Back in the picture switches to it.
+  Object? _previous;
 
   /// The banner looks ahead: 0 = now and next, 1.. = the programmes after
   /// that on this channel (→ / ← in the picture).
@@ -364,6 +373,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     // Known to be encrypted: the descrambling step shows from the start, so
     // the chain only ever moves on (no "Bild wird geladen" first).
     _crypt = known.isEncrypted(channel.ref) ? LinkState.pending : null;
+    _rememberPrevious(channel);
     setState(() {
       _current = channel;
       _iptv = null;
@@ -553,6 +563,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     final generation = ++_generation;
     bool stale() => !mounted || generation != _generation;
     final oldPlayer = _player, oldSession = _session;
+    _rememberPrevious(channel);
     setState(() {
       _iptv = channel;
       _current = null;
@@ -766,6 +777,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
   Future<void> _openOptions() async {
     if (_iptv != null) return _openIptvOptions(_iptv!);
     final hasTracks = (_player?.info.value.audio.length ?? 0) > 1;
+    final folderSet = ref.read(tvRecordingFolderSetProvider);
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -802,11 +814,14 @@ class _TvScreenState extends ConsumerState<TvScreen> {
               child: ListTile(leading: const Icon(Icons.skip_next), title: Text(context.l10n.tvShiftBackToLive)),
             ),
           if (_current != null)
+            // Without the recordings folder: greyed out.
             TvRow(
-              onTap: () => Navigator.of(context).pop('record'),
+              onTap: () => Navigator.of(context).pop(folderSet ? 'record' : 'nofolder'),
               child: ListTile(
-                leading: const Icon(Icons.fiber_manual_record, color: tvRecordRed),
+                enabled: folderSet,
+                leading: Icon(Icons.fiber_manual_record, color: folderSet ? tvRecordRed : Colors.white24),
                 title: Text(context.l10n.tvRecRecordNow),
+                subtitle: folderSet ? null : Text(context.l10n.tvRecNoFolder),
               ),
             ),
           TvRow(
@@ -817,10 +832,13 @@ class _TvScreenState extends ConsumerState<TvScreen> {
             onTap: () => Navigator.of(context).pop('timers'),
             child: ListTile(leading: const Icon(Icons.schedule), title: Text(context.l10n.tvRecTimersTitle)),
           ),
+          _leaveRow(context),
         ],
       ),
     );
     if (!mounted) return;
+    if (choice == 'nofolder') _showNote(context.l10n.tvRecNoFolderHint);
+    if (choice == 'leave') _leave();
     if (choice == 'guide') await _openGuide(_current);
     if (choice == 'epg') _openEpg();
     if (choice == 'audio') await _chooseAudio();
@@ -831,6 +849,17 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     if (choice == 'timers' && mounted) {
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TvTimersScreen()));
     }
+  }
+
+  /// "TV beenden" in the options - Back in the picture switches to the
+  /// channel before.
+  Widget _leaveRow(BuildContext context) => TvRow(
+        onTap: () => Navigator.of(context).pop('leave'),
+        child: ListTile(leading: const Icon(Icons.logout), title: Text(context.l10n.tvLeave)),
+      );
+
+  void _leave() {
+    if (mounted) Navigator.of(context).pop();
   }
 
   /// The options key on an Internet-TV channel: into / out of the
@@ -864,10 +893,12 @@ class _TvScreenState extends ConsumerState<TvScreen> {
                 subtitle: Text(_player?.info.value.selectedAudio?.label ?? ''),
               ),
             ),
+          _leaveRow(context),
         ],
       ),
     );
     if (!mounted) return;
+    if (choice == 'leave') _leave();
     if (choice == 'favorite') await _toggleIptvFavorite(channel);
     if (choice == 'browse') await _openBrowse();
     if (choice == 'audio') await _chooseAudio();
@@ -974,10 +1005,52 @@ class _TvScreenState extends ConsumerState<TvScreen> {
         failed: _error != null,
       );
 
+  /// The channel on air becomes [_previous] when [next] (an [E2Channel] or
+  /// an [IptvChannel]) is another one - not for the first channel on opening
+  /// (its banner may show before) nor when one is tuned again.
+  void _rememberPrevious(Object next) {
+    if (_opening) return;
+    final current = _iptv ?? _current;
+    if (current == null) return;
+    final same = switch ((current, next)) {
+      (final E2Channel a, final E2Channel b) => a.ref == b.ref,
+      (final IptvChannel a, final IptvChannel b) => a.id == b.id,
+      _ => false,
+    };
+    if (!same) _previous = current;
+  }
+
+  /// Back in the picture: the channel played before - none yet, TV ends.
+  void _tunePrevious() {
+    final previous = _previous;
+    if (previous is E2Channel && _receiverReady) {
+      unawaited(_tune(previous));
+    } else if (previous is IptvChannel) {
+      unawaited(_tuneIptv(previous));
+    } else {
+      _leave();
+    }
+  }
+
+  /// The banner at the bottom shows (switched, tuning, failed) - not counting
+  /// the open channel list.
+  bool get _bannerShown => _infoVisible || (!_bannerDismissed && (_error != null || _link != null));
+
+  /// OK / Back on the banner: it goes (and stays away while tuning).
+  void _hideInfo() {
+    _infoTimer?.cancel();
+    setState(() {
+      _infoVisible = false;
+      _bannerAhead = 0;
+      _bannerDismissed = true;
+    });
+  }
+
   void _showInfo({int ahead = 0}) {
     _infoTimer?.cancel();
     setState(() {
       _infoVisible = true;
+      _bannerDismissed = false;
       _bannerAhead = ahead;
     });
     // Looking ahead takes reading - a little longer (Einstellungen → TV
@@ -1053,10 +1126,12 @@ class _TvScreenState extends ConsumerState<TvScreen> {
       if (event is KeyDownEvent) unawaited(_recordCurrent());
       return KeyEventResult.handled;
     }
-    // OK: decided on release by the OkLongPress around - short the channel
-    // list, held the options (remotes with just the D-Pad and OK).
-    if (_okKeys.contains(key) && ref.read(remoteKeysProvider).matches(RemoteAction.channelList, key)) {
-      return KeyEventResult.ignored;
+    // OK: decided on release by the OkLongPress around - short the banner
+    // (shown or closed), held the options (remotes with just the D-Pad and
+    // OK) - unless it's set for another action.
+    if (_okKeys.contains(key)) {
+      final action = ref.read(remoteKeysProvider).actionOf(key);
+      if (action == null || action == RemoteAction.channelList) return KeyEventResult.ignored;
     }
     // Up/down open the channel list - OK there plays the marked channel.
     if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) {
@@ -1132,11 +1207,12 @@ class _TvScreenState extends ConsumerState<TvScreen> {
       unawaited(hbbtv.back());
     } else if (_listVisible) {
       _hideList();
-    } else if (_infoVisible) {
-      _infoTimer?.cancel();
-      setState(() => _infoVisible = false);
+    } else if (_bannerShown) {
+      _hideInfo();
     } else {
-      Navigator.of(context).pop();
+      // The channel before (none yet: TV ends - also "TV beenden" in the
+      // options).
+      _tunePrevious();
     }
   }
 
@@ -1189,7 +1265,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     final listInfo = ref.watch(tvViewProvider).listInfo;
     // Channel, now and next at the bottom - after switching, while tuning or
     // failed, and always under the open channel list.
-    final showBanner = (_infoVisible || _error != null || _link != null || _listVisible) && hasChannel;
+    final showBanner = (_bannerShown || _listVisible) && hasChannel;
     final Widget? banner = !showBanner || config == null || iptv == null
         ? null
         : ExcludeFocus(
@@ -1268,8 +1344,13 @@ class _TvScreenState extends ConsumerState<TvScreen> {
                     fit: StackFit.expand,
                     children: [
                       OkLongPress(
-                        // A number typed: OK switches to it at once.
-                        onTap: () => _digitGo != null ? _digitGo!() : setState(() => _listVisible = true),
+                        // A number typed: OK switches to it at once; else
+                        // the banner shows - or, showing, closes.
+                        onTap: () => _digitGo != null
+                            ? _digitGo!()
+                            : _bannerShown
+                                ? _hideInfo()
+                                : _showInfo(),
                         onLongPress: _openOptions,
                         child: Focus(
                           focusNode: _focus,
@@ -1614,7 +1695,7 @@ class _InfoBanner extends ConsumerWidget {
   static String _hint(BuildContext context, WidgetRef ref) {
     final keys = ref.watch(remoteKeysProvider);
     String k(RemoteAction a) => remoteKeyHint(keys, a);
-    return context.l10n.tvBannerKeyHint(k(RemoteAction.channelList), k(RemoteAction.guide), k(RemoteAction.options));
+    return context.l10n.tvBannerKeyHint(k(RemoteAction.guide), k(RemoteAction.options));
   }
 
   /// "Heute 20:15 – 21:45" / "Morgen 06:00 – 06:30" / "Mo 20:15 – …".
@@ -1817,7 +1898,7 @@ class _IptvInfoBanner extends ConsumerWidget {
               children: [
                 const TvClock(style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                Text(context.l10n.iptvBannerKeyHint(k(RemoteAction.channelList), k(RemoteAction.options)),
+                Text(context.l10n.iptvBannerKeyHint(k(RemoteAction.options)),
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 14)),
               ],
             ),
@@ -2294,7 +2375,7 @@ class _ChannelListState extends ConsumerState<_ChannelList> with TvChannelMoveMi
                 ),
                 const Spacer(),
                 // Like Radio's: the settings top right, next to the clock.
-                _BouquetChip(label: context.l10n.tvSettingsButton, icon: Icons.settings, onTap: widget.onSettings),
+                _BouquetChip(label: context.l10n.tvSettingsButton, icon: Icons.settings, compact: true, onTap: widget.onSettings),
                 const SizedBox(width: 16),
                 const TvClock(),
               ],
@@ -2313,19 +2394,12 @@ class _ChannelListState extends ConsumerState<_ChannelList> with TvChannelMoveMi
               onBrowse: widget.onBrowse,
               browseNode: _browseNode,
             ),
-            const SizedBox(height: 8),
-            // Plain arrows - Android draws ▶/◀ as coloured emoji.
-            Text(
-              _moving != null || movingChannel
-                  ? context.l10n.tvMoveKeyHint
-                  : isIptv
-                      ? (widget.withInfo
-                          ? context.l10n.iptvChannelListInfoKeyHint
-                          : context.l10n.iptvChannelListKeyHint)
-                      : (widget.withInfo ? context.l10n.tvChannelListInfoKeyHint : context.l10n.tvChannelListKeyHint),
-              style: TextStyle(
-                  color: _moving != null || movingChannel ? brandGreen : Colors.white.withValues(alpha: 0.45), fontSize: 14),
-            ),
+            // Moving a channel: its keys (no other hint - the list gets the
+            // height). Plain arrows - Android draws ▶/◀ as coloured emoji.
+            if (_moving != null || movingChannel) ...[
+              const SizedBox(height: 4),
+              Text(context.l10n.tvMoveKeyHint, style: const TextStyle(color: brandGreen, fontSize: 14)),
+            ],
             const SizedBox(height: 10),
             Expanded(child: isIptv ? _iptvRows(iptv?.favorites ?? const []) : _receiverRows()),
           ],
@@ -2612,6 +2686,16 @@ class _BouquetChoice extends StatelessWidget {
     };
   }
 
+  /// The symbol of a well-known list (favourites, all channels, last
+  /// scanned) - others keep their name.
+  static IconData? icon(String name) {
+    final n = name.replaceAll(RegExp(r'\s*\(TV\)\s*$', caseSensitive: false), '').trim().toLowerCase();
+    if (n.contains('favo')) return Icons.star_rounded;
+    if (n == 'last scanned' || n.contains('zuletzt')) return Icons.new_releases_outlined;
+    if (n.startsWith('all') || n.startsWith('alle')) return Icons.format_list_numbered;
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -2636,6 +2720,8 @@ class _BouquetChoice extends StatelessWidget {
       for (final b in bouquets)
         _BouquetChip(
           label: label(l, b.name),
+          icon: icon(b.name),
+          compact: icon(b.name) != null,
           selected: !iptvSelected && b.ref == current?.ref,
           onTap: () => onPick(b),
         ),
@@ -2671,10 +2757,17 @@ class _BouquetChoice extends StatelessWidget {
             row(l.tvRowReceiver, receiver),
           if (iptv)
             row(l.iptvListName, [
-              _BouquetChip(label: l.iptvChipMine, icon: Icons.public, selected: iptvSelected, onTap: onIptv ?? () {}),
+              _BouquetChip(
+                label: l.iptvChipMine,
+                icon: Icons.public,
+                compact: true,
+                selected: iptvSelected,
+                onTap: onIptv ?? () {},
+              ),
               _BouquetChip(
                 label: l.iptvChipSearch,
                 icon: Icons.travel_explore,
+                compact: true,
                 focusNode: browseNode,
                 onTap: onBrowse ?? () {},
               ),
@@ -2686,11 +2779,22 @@ class _BouquetChoice extends StatelessWidget {
 }
 
 class _BouquetChip extends StatefulWidget {
-  const _BouquetChip({required this.label, this.selected = false, this.icon, this.focusNode, required this.onTap});
+  const _BouquetChip({
+    required this.label,
+    this.selected = false,
+    this.icon,
+    this.compact = false,
+    this.focusNode,
+    required this.onTap,
+  });
 
   final String label;
   final bool selected;
   final IconData? icon;
+
+  /// Just the [icon] - the [label] beside it only while chosen or focused
+  /// (the header stays short).
+  final bool compact;
   final FocusNode? focusNode;
   final VoidCallback onTap;
 
@@ -2703,6 +2807,7 @@ class _BouquetChipState extends State<_BouquetChip> {
 
   @override
   Widget build(BuildContext context) {
+    final iconOnly = widget.compact && widget.icon != null && !widget.selected && !_focused;
     return TvFocusHighlight(
       focused: _focused,
       borderRadius: BorderRadius.circular(18),
@@ -2715,24 +2820,33 @@ class _BouquetChipState extends State<_BouquetChip> {
           focusColor: Colors.transparent,
           onFocusChange: (v) => setState(() => _focused = v),
           onTap: widget.onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.icon != null) ...[
-                  Icon(widget.icon, size: 18, color: widget.selected ? Colors.black : Colors.white),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  widget.label,
-                  style: TextStyle(
-                    color: widget.selected ? Colors.black : Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+          child: Tooltip(
+            // The mouse on the PC: the name of a symbol on its own.
+            message: widget.label,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: iconOnly ? 10 : 14, vertical: 7),
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 150),
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.icon != null)
+                      Icon(widget.icon, size: iconOnly ? 20 : 18, color: widget.selected ? Colors.black : Colors.white),
+                    if (!iconOnly) ...[
+                      if (widget.icon != null) const SizedBox(width: 6),
+                      Text(
+                        widget.label,
+                        style: TextStyle(
+                          color: widget.selected ? Colors.black : Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

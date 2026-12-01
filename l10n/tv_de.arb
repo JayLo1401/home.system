@@ -121,13 +121,10 @@
   },
   "tvNotSetUpIntro": "Fernsehen vom eigenen Sat-Receiver: Senderlisten, Senderlogos und Programmführer kommen direkt vom Enigma2-Receiver (z. B. GigaBlue, VU+, Dreambox mit OpenWebif) im Heimnetz.",
   "tvSetUpReceiver": "Receiver einrichten",
-  "tvBannerKeyHint": "{channelListKey} Senderliste  ·  {guideKey} Programm  ·  {optionsKey} oder OK lang Optionen",
+  "tvBannerKeyHint": "↑/↓ Senderliste  ·  {guideKey} Programm  ·  {optionsKey} oder OK lang Optionen  ·  Zurück voriger Sender",
   "@tvBannerKeyHint": {
     "description": "Key hint in the info banner; the placeholders are the names of the assigned remote keys.",
     "placeholders": {
-      "channelListKey": {
-        "type": "String"
-      },
       "guideKey": {
         "type": "String"
       },
@@ -142,8 +139,6 @@
   "@tvThen": {
     "description": "Before the start time and title of the programme after the current one."
   },
-  "tvChannelListKeyHint": "OK abspielen (laufender Sender: Info)  ·  OK lang Optionen (verschieben)  ·  → Programm  ·  ← schließen",
-  "tvChannelListInfoKeyHint": "OK abspielen (laufender Sender: zurück zum Bild)  ·  OK lang Optionen (verschieben)  ·  → Programm  ·  ← schließen",
   "tvListOnAir": "Läuft gerade – OK zurück zum Bild",
   "@tvListOnAir": {
     "description": "Channel list with info: the channel on air plays fine, OK closes the list."
@@ -313,5 +308,6 @@
   "tvReminderRunningHint": "Läuft gerade",
   "tvReminderSettingsHeading": "Erinnerungen",
   "tvReminderSettingsHelp": "Im Programmführer markiert langes OK eine kommende Sendung (in der Sendungsliste eines Kanals: OK) - auch mehrere zur selben Zeit. Kurz vor Beginn erscheint ein Hinweis: bei einer Sendung schaltet TV nach 30 Sekunden von selbst um, bei mehreren wählt man.",
-  "tvReminderLead": "Hinweis vor Beginn"
+  "tvReminderLead": "Hinweis vor Beginn",
+  "tvLeave": "TV beenden"
 }

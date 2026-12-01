@@ -1188,14 +1188,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Noch keine Internet-TV-Sender. Oben „Sender suchen“: dort spielt OK einen Sender, ★ nimmt ihn in diese Liste auf.';
 
   @override
-  String get iptvChannelListKeyHint =>
-      'OK abspielen (laufender Sender: Info)  ·  → Optionen (verschieben, entfernen)  ·  ← schließen';
-
-  @override
-  String get iptvChannelListInfoKeyHint =>
-      'OK abspielen (laufender Sender: zurück zum Bild)  ·  → Optionen (verschieben, entfernen)  ·  ← schließen';
-
-  @override
   String get iptvMove => 'Verschieben';
 
   @override
@@ -1228,8 +1220,8 @@ class AppLocalizationsDe extends AppLocalizations {
       'Für Internet-TV-Sender gibt es keinen Programmführer.';
 
   @override
-  String iptvBannerKeyHint(String channelListKey, String optionsKey) {
-    return '$channelListKey Senderliste  ·  $optionsKey Optionen';
+  String iptvBannerKeyHint(String optionsKey) {
+    return '↑/↓ Senderliste  ·  $optionsKey Optionen  ·  Zurück voriger Sender';
   }
 
   @override
@@ -5947,12 +5939,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get tvSetUpReceiver => 'Receiver einrichten';
 
   @override
-  String tvBannerKeyHint(
-    String channelListKey,
-    String guideKey,
-    String optionsKey,
-  ) {
-    return '$channelListKey Senderliste  ·  $guideKey Programm  ·  $optionsKey oder OK lang Optionen';
+  String tvBannerKeyHint(String guideKey, String optionsKey) {
+    return '↑/↓ Senderliste  ·  $guideKey Programm  ·  $optionsKey oder OK lang Optionen  ·  Zurück voriger Sender';
   }
 
   @override
@@ -5963,14 +5951,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get tvThen => 'Danach';
-
-  @override
-  String get tvChannelListKeyHint =>
-      'OK abspielen (laufender Sender: Info)  ·  OK lang Optionen (verschieben)  ·  → Programm  ·  ← schließen';
-
-  @override
-  String get tvChannelListInfoKeyHint =>
-      'OK abspielen (laufender Sender: zurück zum Bild)  ·  OK lang Optionen (verschieben)  ·  → Programm  ·  ← schließen';
 
   @override
   String get tvListOnAir => 'Läuft gerade – OK zurück zum Bild';
@@ -6234,6 +6214,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get tvReminderLead => 'Hinweis vor Beginn';
 
   @override
+  String get tvLeave => 'TV beenden';
+
+  @override
   String get tvRecSettingsTitle => 'Aufnahmen & Timeshift';
 
   @override
@@ -6460,4 +6443,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get tvShiftKeysHelp =>
       'Fernbedienung: ⏯ hält an und spielt weiter, ‹‹ spult eine Minute zurück, ‹ › zehn Sekunden (solange nicht live), ›› vor - bis Live, Stopp springt zu Live.';
+
+  @override
+  String get tvRecNoFolder => 'Kein Aufnahmen-Ordner eingerichtet';
+
+  @override
+  String get tvRecNoFolderHint =>
+      'Zum Aufnehmen zuerst den Aufnahmen-Ordner einrichten: Einstellungen → TV → Aufnahmen & Timeshift';
 }

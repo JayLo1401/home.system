@@ -71,5 +71,7 @@
   "tvShiftNasFolderMissing": "Ordner nicht gewählt - Einstellungen → NAS",
   "tvShiftMaxMinutes": "Höchstens zurück",
   "tvShiftMaxMinutesHelp": "Älteres wird laufend gelöscht, beim Umschalten und Verlassen alles. Kommt der Speicher nicht nach, geht es im Arbeitsspeicher weiter.",
-  "tvShiftKeysHelp": "Fernbedienung: ⏯ hält an und spielt weiter, ‹‹ spult eine Minute zurück, ‹ › zehn Sekunden (solange nicht live), ›› vor - bis Live, Stopp springt zu Live."
+  "tvShiftKeysHelp": "Fernbedienung: ⏯ hält an und spielt weiter, ‹‹ spult eine Minute zurück, ‹ › zehn Sekunden (solange nicht live), ›› vor - bis Live, Stopp springt zu Live.",
+  "tvRecNoFolder": "Kein Aufnahmen-Ordner eingerichtet",
+  "tvRecNoFolderHint": "Zum Aufnehmen zuerst den Aufnahmen-Ordner einrichten: Einstellungen → TV → Aufnahmen & Timeshift"
 }

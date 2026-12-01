@@ -66,6 +66,7 @@ Future<void> showTvProgrammeActions(
   final timers = await _timers(ref);
   if (!context.mounted) return;
   final timer = timers == null ? null : timerForEvent(timers, channel.ref, event);
+  final folderSet = ref.read(tvRecordingFolderSetProvider);
   final choice = await showDialog<String>(
     context: context,
     builder: (context) => SimpleDialog(
@@ -89,15 +90,28 @@ Future<void> showTvProgrammeActions(
               title: Text(reminded ? l.tvRecReminderOff : l.tvRecReminderOn),
             ),
           ),
-        TvRow(
-          autofocus: running,
-          onTap: () => Navigator.of(context).pop(timer == null ? 'record' : 'unrecord'),
-          child: ListTile(
-            leading: Icon(timer == null ? Icons.fiber_manual_record : Icons.delete_outline, color: tvRecordRed),
-            title: Text(timer == null ? (running ? l.tvRecRecordRest : l.tvRecRecord) : l.tvRecDeleteTimer),
-            subtitle: timer != null && timer.running ? Text(l.tvRecRunningNow) : null,
+        // Without the recordings folder: greyed out (deleting a timer stays).
+        if (timer == null && !folderSet)
+          TvRow(
+            autofocus: running,
+            onTap: () => Navigator.of(context).pop('nofolder'),
+            child: ListTile(
+              enabled: false,
+              leading: const Icon(Icons.fiber_manual_record, color: Colors.white24),
+              title: Text(running ? l.tvRecRecordRest : l.tvRecRecord),
+              subtitle: Text(l.tvRecNoFolder),
+            ),
+          )
+        else
+          TvRow(
+            autofocus: running,
+            onTap: () => Navigator.of(context).pop(timer == null ? 'record' : 'unrecord'),
+            child: ListTile(
+              leading: Icon(timer == null ? Icons.fiber_manual_record : Icons.delete_outline, color: tvRecordRed),
+              title: Text(timer == null ? (running ? l.tvRecRecordRest : l.tvRecRecord) : l.tvRecDeleteTimer),
+              subtitle: timer != null && timer.running ? Text(l.tvRecRunningNow) : null,
+            ),
           ),
-        ),
         TvRow(
           onTap: () => Navigator.of(context).pop(),
           child: ListTile(leading: const Icon(Icons.close), title: Text(l.commonCancel)),
@@ -120,6 +134,8 @@ Future<void> showTvProgrammeActions(
       await recordTvProgramme(context, ref, channel: channel, event: event);
     case 'unrecord':
       if (timer != null) await deleteTvTimer(context, ref, timer, ask: false);
+    case 'nofolder':
+      _say(context, l.tvRecNoFolderHint);
   }
 }
 
@@ -150,6 +166,7 @@ Future<void> recordTvProgramme(
   final l = context.l10n;
   final api = ref.read(enigma2RecordingsProvider);
   if (api == null) return _say(context, l.tvErrorNoReceiver);
+  if (!ref.read(tvRecordingFolderSetProvider)) return _say(context, l.tvRecNoFolderHint);
   if (!event.end.isAfter(DateTime.now())) return _say(context, l.tvRecEnded);
   final E2TimerResult result;
   try {

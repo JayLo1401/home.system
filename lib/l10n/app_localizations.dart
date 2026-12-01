@@ -2156,18 +2156,6 @@ abstract class AppLocalizations {
   /// **'Noch keine Internet-TV-Sender. Oben „Sender suchen“: dort spielt OK einen Sender, ★ nimmt ihn in diese Liste auf.'**
   String get iptvEmptyList;
 
-  /// No description provided for @iptvChannelListKeyHint.
-  ///
-  /// In de, this message translates to:
-  /// **'OK abspielen (laufender Sender: Info)  ·  → Optionen (verschieben, entfernen)  ·  ← schließen'**
-  String get iptvChannelListKeyHint;
-
-  /// No description provided for @iptvChannelListInfoKeyHint.
-  ///
-  /// In de, this message translates to:
-  /// **'OK abspielen (laufender Sender: zurück zum Bild)  ·  → Optionen (verschieben, entfernen)  ·  ← schließen'**
-  String get iptvChannelListInfoKeyHint;
-
   /// No description provided for @iptvMove.
   ///
   /// In de, this message translates to:
@@ -2225,8 +2213,8 @@ abstract class AppLocalizations {
   /// No description provided for @iptvBannerKeyHint.
   ///
   /// In de, this message translates to:
-  /// **'{channelListKey} Senderliste  ·  {optionsKey} Optionen'**
-  String iptvBannerKeyHint(String channelListKey, String optionsKey);
+  /// **'↑/↓ Senderliste  ·  {optionsKey} Optionen  ·  Zurück voriger Sender'**
+  String iptvBannerKeyHint(String optionsKey);
 
   /// No description provided for @iptvGeoBlocked.
   ///
@@ -10033,12 +10021,8 @@ abstract class AppLocalizations {
   /// Key hint in the info banner; the placeholders are the names of the assigned remote keys.
   ///
   /// In de, this message translates to:
-  /// **'{channelListKey} Senderliste  ·  {guideKey} Programm  ·  {optionsKey} oder OK lang Optionen'**
-  String tvBannerKeyHint(
-    String channelListKey,
-    String guideKey,
-    String optionsKey,
-  );
+  /// **'↑/↓ Senderliste  ·  {guideKey} Programm  ·  {optionsKey} oder OK lang Optionen  ·  Zurück voriger Sender'**
+  String tvBannerKeyHint(String guideKey, String optionsKey);
 
   /// No description provided for @tvNoProgramInfo.
   ///
@@ -10057,18 +10041,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Danach'**
   String get tvThen;
-
-  /// No description provided for @tvChannelListKeyHint.
-  ///
-  /// In de, this message translates to:
-  /// **'OK abspielen (laufender Sender: Info)  ·  OK lang Optionen (verschieben)  ·  → Programm  ·  ← schließen'**
-  String get tvChannelListKeyHint;
-
-  /// No description provided for @tvChannelListInfoKeyHint.
-  ///
-  /// In de, this message translates to:
-  /// **'OK abspielen (laufender Sender: zurück zum Bild)  ·  OK lang Optionen (verschieben)  ·  → Programm  ·  ← schließen'**
-  String get tvChannelListInfoKeyHint;
 
   /// Channel list with info: the channel on air plays fine, OK closes the list.
   ///
@@ -10496,6 +10468,12 @@ abstract class AppLocalizations {
   /// **'Hinweis vor Beginn'**
   String get tvReminderLead;
 
+  /// No description provided for @tvLeave.
+  ///
+  /// In de, this message translates to:
+  /// **'TV beenden'**
+  String get tvLeave;
+
   /// No description provided for @tvRecSettingsTitle.
   ///
   /// In de, this message translates to:
@@ -10879,6 +10857,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Fernbedienung: ⏯ hält an und spielt weiter, ‹‹ spult eine Minute zurück, ‹ › zehn Sekunden (solange nicht live), ›› vor - bis Live, Stopp springt zu Live.'**
   String get tvShiftKeysHelp;
+
+  /// No description provided for @tvRecNoFolder.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Aufnahmen-Ordner eingerichtet'**
+  String get tvRecNoFolder;
+
+  /// No description provided for @tvRecNoFolderHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Aufnehmen zuerst den Aufnahmen-Ordner einrichten: Einstellungen → TV → Aufnahmen & Timeshift'**
+  String get tvRecNoFolderHint;
 }
 
 class _AppLocalizationsDelegate

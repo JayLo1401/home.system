@@ -1187,14 +1187,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'No Internet TV channels yet. Use “Find channels” above: there OK plays a channel, ★ adds it to this list.';
 
   @override
-  String get iptvChannelListKeyHint =>
-      'OK play (current channel: info)  ·  → Options (move, remove)  ·  ← close';
-
-  @override
-  String get iptvChannelListInfoKeyHint =>
-      'OK play (current channel: back to the picture)  ·  → Options (move, remove)  ·  ← close';
-
-  @override
   String get iptvMove => 'Move';
 
   @override
@@ -1227,8 +1219,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'There’s no TV guide for Internet TV channels.';
 
   @override
-  String iptvBannerKeyHint(String channelListKey, String optionsKey) {
-    return '$channelListKey Channel list  ·  $optionsKey Options';
+  String iptvBannerKeyHint(String optionsKey) {
+    return '↑/↓ Channel list  ·  $optionsKey Options  ·  Back previous channel';
   }
 
   @override
@@ -5953,12 +5945,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tvSetUpReceiver => 'Set up receiver';
 
   @override
-  String tvBannerKeyHint(
-    String channelListKey,
-    String guideKey,
-    String optionsKey,
-  ) {
-    return '$channelListKey Channel list  ·  $guideKey Guide  ·  $optionsKey or hold OK Options';
+  String tvBannerKeyHint(String guideKey, String optionsKey) {
+    return '↑/↓ Channel list  ·  $guideKey Guide  ·  $optionsKey or hold OK Options  ·  Back previous channel';
   }
 
   @override
@@ -5969,14 +5957,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tvThen => 'Next';
-
-  @override
-  String get tvChannelListKeyHint =>
-      'OK play (current channel: info)  ·  hold OK options (move)  ·  → Guide  ·  ← close';
-
-  @override
-  String get tvChannelListInfoKeyHint =>
-      'OK play (current channel: back to the picture)  ·  hold OK options (move)  ·  → Guide  ·  ← close';
 
   @override
   String get tvListOnAir => 'On now – OK back to the picture';
@@ -6243,6 +6223,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tvReminderLead => 'Note before the start';
 
   @override
+  String get tvLeave => 'Leave TV';
+
+  @override
   String get tvRecSettingsTitle => 'Recordings & timeshift';
 
   @override
@@ -6467,4 +6450,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tvShiftKeysHelp =>
       'Remote: ⏯ pauses and resumes, ‹‹ rewinds a minute, ‹ › ten seconds (while not live), ›› forward - up to live, Stop jumps to live.';
+
+  @override
+  String get tvRecNoFolder => 'No recordings folder set up';
+
+  @override
+  String get tvRecNoFolderHint =>
+      'To record, set up the recordings folder first: Settings → TV → Recordings & timeshift';
 }

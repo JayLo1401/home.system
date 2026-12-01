@@ -92,8 +92,10 @@ einem Test-Receiver ohne Livebild.
 - Für Enigma2-Receiver mit **OpenWebif** (GigaBlue, VU+, Dreambox mit teamBlue,
   OpenATV, OpenPLi): Senderlisten (Bouquets), Senderlogos (Picons) und der
   Programmführer kommen vom Receiver, das Bild über seinen Streaming-Port.
-- Umschalten mit hoch/runter, Kanaltasten, ⏪/⏩ oder Ziffern; OK öffnet die
-  Senderliste (← / → wechseln die Liste), ☰ den Programmführer des Senders.
+- Hoch/runter öffnet die Senderliste, Kanaltasten, ⏪/⏩ oder Ziffern schalten
+  direkt um; OK zeigt oder schließt das Info-Banner, Zurück springt zum vorher
+  gesehenen Sender, ☰ bzw. OK lang öffnet die Optionen (Programmführer,
+  Aufnehmen, TV beenden).
 - Info-Banner mit Jetzt/Danach und Fortschritt; **„Als Nächstes“**-Hinweis kurz vor
   der nächsten Sendung (Vorlauf und Anzeigedauer einstellbar, Standard 5 Minuten
   vorher, 30 Sekunden).
