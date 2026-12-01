@@ -35,7 +35,6 @@
   "iptvErrorNoPicture": "“{channel}” isn’t on air right now or is blocked here (geo-blocking).",
   "iptvNoGuide": "No TV guide for Internet TV",
   "iptvNoGuideSentence": "There’s no TV guide for Internet TV channels.",
-  "iptvBannerKeyHint": "↑/↓ Channel list  ·  {optionsKey} Options  ·  Back previous channel",
   "iptvGeoBlocked": "Possibly only receivable in its own country (geo-blocking)",
   "iptvNotAlways": "Not on air around the clock",
   "iptvSource": "Source: the open channel catalogue iptv-org (github.com/iptv-org/iptv)",

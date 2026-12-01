@@ -112,6 +112,10 @@ class _TvScreenState extends ConsumerState<TvScreen> {
   /// Switches to the number typed so far - OK / Enter does it at once.
   VoidCallback? _digitGo;
 
+  /// Closes the channel list after the time without a key (Einstellungen →
+  /// TV), see [_armListClose].
+  Timer? _listCloseTimer;
+
   /// "Als Nächstes": the programme announced, and which one was already.
   E2Event? _nextUp;
   String? _nextUpShownFor;
@@ -210,6 +214,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     _lifecycle;
     _frameRate;
     launcherLeaveHooks.add(_stopAll);
+    HardwareKeyboard.instance.addHandler(_onAnyKey);
     // Timeshift's settings loaded before the first channel starts.
     ref.read(tvTimeshiftProvider);
     ref.read(tvTimeshiftMemoryProvider);
@@ -260,6 +265,8 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     _generation++;
     _lifecycle.dispose();
     launcherLeaveHooks.remove(_stopAll);
+    HardwareKeyboard.instance.removeHandler(_onAnyKey);
+    _listCloseTimer?.cancel();
     _stopAll(rebuild: false);
     _noteTimer?.cancel();
     _focus.dispose();
@@ -1025,11 +1032,41 @@ class _TvScreenState extends ConsumerState<TvScreen> {
   /// The channel list closed, the focus back on the picture. The info bar
   /// stayed under the list all the while - from now on its time runs as
   /// after switching.
-  void _hideList() {
+  void _hideList({bool info = true}) {
+    _listCloseTimer?.cancel();
     if (!_listVisible) return;
     setState(() => _listVisible = false);
     _focus.requestFocus();
-    _showInfo();
+    if (info) _showInfo();
+  }
+
+  /// The channel list opens (↑/↓, its key, a click) - it closes by itself
+  /// after the time without a key.
+  void _openList() {
+    setState(() => _listVisible = true);
+    _armListClose();
+  }
+
+  /// (Re)starts the channel list's time (Einstellungen → TV, 0 = never) -
+  /// every key and mouse move does. Something over TV (a menu, the guide)
+  /// keeps it open.
+  void _armListClose() {
+    _listCloseTimer?.cancel();
+    if (!_listVisible || _ended) return;
+    final seconds = ref.read(tvViewProvider).listCloseSeconds;
+    if (seconds <= 0) return;
+    _listCloseTimer = Timer(Duration(seconds: seconds), () {
+      if (!mounted || !_listVisible) return;
+      if (ModalRoute.of(context)?.isCurrent != true) return _armListClose();
+      _hideList(info: false);
+    });
+  }
+
+  /// Every key in the app (seen, never taken): the channel list's time
+  /// starts again.
+  bool _onAnyKey(KeyEvent event) {
+    if (_listVisible && mounted) _armListClose();
+    return false;
   }
 
   /// The channel on air plays (or is on its way) - OK on it in the channel
@@ -1106,13 +1143,14 @@ class _TvScreenState extends ConsumerState<TvScreen> {
   /// Internet-TV's own).
   void _digit(int d) {
     _digitTimer?.cancel();
-    setState(() => _digits = '$_digits$d');
     final iptv = _listKind == TvListKind.iptv;
     final channels = iptv ? const <E2Channel>[] : ref.read(tvChannelsProvider).value ?? const <E2Channel>[];
     final favorites = iptv ? _iptvFavorites : const <IptvChannel>[];
+    // Never switched before the time is up (or OK): with all digits typed
+    // a further one starts a new number.
+    final longest = (iptv ? favorites.length : channels.length).toString().length;
+    setState(() => _digits = _digits.length >= longest ? '$d' : '$_digits$d');
     final number = int.parse(_digits);
-    // As soon as no other channel number can start with these digits.
-    final done = _digits.length >= (iptv ? favorites.length : channels.length).toString().length;
     void go() {
       _digitTimer?.cancel();
       _digitGo = null;
@@ -1127,7 +1165,20 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     }
 
     _digitGo = go;
-    done ? go() : _digitTimer = Timer(const Duration(milliseconds: 1500), go);
+    // Time for the next digit (the bar under the number runs down).
+    _digitTimer = Timer(_digitWait, go);
+  }
+
+  /// The number typed so far with its channel - logo, name and what's on
+  /// (Internet-TV: its favorite of that number).
+  Widget _digitPreview(Enigma2Config config) {
+    final number = int.tryParse(_digits) ?? 0;
+    if (_listKind == TvListKind.iptv) {
+      return _DigitPreview(digits: _digits, wait: _digitWait, iptv: IptvFavorites.byNumber(_iptvFavorites, number));
+    }
+    final channel = (ref.read(tvChannelsProvider).value ?? const <E2Channel>[]).where((c) => c.number == number).firstOrNull;
+    final now = channel == null ? null : nowNextFor(ref.read(tvNowNextProvider).value ?? const {}, channel, DateTime.now()).now;
+    return _DigitPreview(digits: _digits, wait: _digitWait, config: config, channel: channel, now: now);
   }
 
   void _openEpg() {
@@ -1135,6 +1186,9 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     if (c == null) return;
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => TvEpgScreen(channel: c)));
   }
+
+  /// How long the next digit of a channel number may take.
+  static const _digitWait = Duration(seconds: 4);
 
   static final _digitKeys = {
     for (var i = 0; i <= 9; i++) ...{
@@ -1173,7 +1227,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     }
     // Up/down open the channel list - OK there plays the marked channel.
     if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) {
-      if (event is KeyDownEvent) setState(() => _listVisible = true);
+      if (event is KeyDownEvent) _openList();
       return KeyEventResult.handled;
     }
     // The remote's channel keys (and ⏪/⏩) still switch straight away.
@@ -1195,7 +1249,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     // The assignable keys (Einstellungen → Tasten der Fernbedienung).
     switch (ref.read(remoteKeysProvider).actionOf(key)) {
       case RemoteAction.channelList:
-        setState(() => _listVisible = true);
+        _openList();
         return KeyEventResult.handled;
       case RemoteAction.options:
         _openOptions();
@@ -1385,6 +1439,14 @@ class _TvScreenState extends ConsumerState<TvScreen> {
             _exitToHome();
             return KeyEventResult.handled;
           }
+          // A number typed in the open channel list: the list closes, the
+          // number shows with its channel - OK switches at once.
+          final d = _digitKeys[key];
+          if (d != null && _listVisible) {
+            _hideList(info: false);
+            _digit(d);
+            return KeyEventResult.handled;
+          }
           return KeyEventResult.ignored;
         },
         child: Scaffold(
@@ -1413,7 +1475,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
                             // click = programme / sound track.
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
-                              onTap: () => setState(() => _listVisible = true),
+                              onTap: _openList,
                               onSecondaryTap: _openOptions,
                               child: player != null ? player.view() : const SizedBox.expand(),
                             ),
@@ -1437,15 +1499,10 @@ class _TvScreenState extends ConsumerState<TvScreen> {
                             child: Center(child: _Message(icon: Icons.info_outline, text: _note!)),
                           ),
                         if (_digits.isNotEmpty)
-                          Positioned(
-                            top: 32,
-                            right: 40,
-                            child: Text(_digits,
-                                style: const TextStyle(color: Colors.white, fontSize: 64, fontWeight: FontWeight.bold, shadows: [Shadow(blurRadius: 12)])),
-                          ),
+                          Positioned(top: 32, right: 40, child: _digitPreview(config)),
                         if (player case final TvTimeshiftPlayer ts when !_listVisible)
                           Positioned(top: 32, left: 40, child: TvTimeshiftIndicator(player: ts)),
-                        if (_nextUp != null && !_listVisible)
+                        if (_nextUp != null && !_listVisible && _digits.isEmpty)
                           Positioned(
                             top: 32,
                             right: 40,
@@ -1457,7 +1514,11 @@ class _TvScreenState extends ConsumerState<TvScreen> {
                         // up (and never takes the focus) while the list is open.
                         if (_listVisible)
                           Positioned.fill(
-                            child: Column(
+                            child: Listener(
+                              onPointerDown: (_) => _armListClose(),
+                              onPointerHover: (_) => _armListClose(),
+                              onPointerSignal: (_) => _armListClose(),
+                              child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Expanded(
@@ -1470,6 +1531,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
                                 ),
                                 ?banner,
                               ],
+                              ),
                             ),
                           ),
                         if (_hbbtvFor != null && _hbbtvFor == _current?.ref && _iptv == null)
@@ -1519,6 +1581,207 @@ class _Message extends StatelessWidget {
 }
 
 /// "Als Nächstes": the next programme, a few minutes before it starts.
+/// Top right while a number is typed: the number, and the channel it
+/// stands for - logo, name, what's on now; below a bar running down the
+/// time left for the next digit. OK switches at once.
+class _DigitPreview extends StatelessWidget {
+  const _DigitPreview({required this.digits, required this.wait, this.config, this.channel, this.now, this.iptv});
+
+  final String digits;
+
+  /// The time for the next digit - the bar starts full with each one.
+  final Duration wait;
+  final Enigma2Config? config;
+  final E2Channel? channel;
+  final E2Event? now;
+  final IptvChannel? iptv;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final config = this.config, channel = this.channel, now = this.now, iptv = this.iptv;
+    final Widget? logo = channel != null && config != null
+        ? Picon(config: config, channel: channel, width: 96, height: 58)
+        : iptv != null
+            ? IptvLogo(channel: iptv, width: 96, height: 58)
+            : null;
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 640),
+      padding: const EdgeInsets.fromLTRB(20, 14, 22, 16),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(14),
+        border: const Border(left: BorderSide(color: brandGreen, width: 5)),
+      ),
+      child: IntrinsicWidth(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(digits, style: const TextStyle(color: Colors.white, fontSize: 56, fontWeight: FontWeight.bold, height: 1)),
+          const SizedBox(width: 18),
+          if (logo != null) ...[logo, const SizedBox(width: 16)],
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (channel != null)
+                  TvChannelName(channel.name,
+                      serviceRef: channel.ref,
+                      style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold))
+                else if (iptv != null)
+                  Text(iptv.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold))
+                else
+                  Text(l.tvDigitNoChannel, style: const TextStyle(color: Colors.white60, fontSize: 18)),
+                if (now != null) ...[
+                  const SizedBox(height: 4),
+                  Text('${hhmm(now.begin)}  ${now.title}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white70, fontSize: 17)),
+                  const SizedBox(height: 6),
+                  SizedBox(width: 260, child: EventProgress(event: now, height: 4)),
+                ],
+              ],
+            ),
+          ),
+        ],
+            ),
+            const SizedBox(height: 12),
+            // The time left for the next digit - full again with each one.
+            TweenAnimationBuilder<double>(
+              key: ValueKey(digits),
+              tween: Tween(begin: 1, end: 0),
+              duration: wait,
+              builder: (context, left, _) => Container(
+                height: 5,
+                decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(3)),
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: left,
+                  child: Container(
+                    decoration: BoxDecoration(color: brandGreen, borderRadius: BorderRadius.circular(3)),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Bedienung" in the channel list: the keys in the picture and in the
+/// list - the assignable ones as set (Einstellungen → Tasten der
+/// Fernbedienung). Back or OK closes it.
+class _TvHelp extends ConsumerWidget {
+  const _TvHelp();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final keys = ref.watch(remoteKeysProvider);
+    String k(RemoteAction a) => remoteKeyHint(keys, a);
+    final close = ref.watch(tvViewProvider).listCloseSeconds;
+    Widget row(String key, String text) => Padding(
+          padding: const EdgeInsets.only(bottom: 9),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 150,
+                child: Text(key, style: const TextStyle(color: brandGreen, fontSize: 16, fontWeight: FontWeight.w700)),
+              ),
+              Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 16))),
+            ],
+          ),
+        );
+    Widget column(String title, List<Widget> rows) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(color: Colors.white70, fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            ...rows,
+          ],
+        );
+    return Dialog(
+      backgroundColor: const Color(0xFF111A16),
+      insetPadding: const EdgeInsets.all(32),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1180),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(32, 26, 32, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.tvHelpTitle, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 18),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: column(l.tvHelpInPicture, [
+                          row('OK', l.tvHelpOk),
+                          row('↑ / ↓', l.tvHelpUpDown),
+                          row(l.tvHelpKeyChannel, l.tvHelpChannel),
+                          row('0 – 9', l.tvHelpDigits),
+                          row('→ / ←', l.tvHelpRightLeft),
+                          row(l.tvHelpKeyBack, l.tvHelpBack),
+                          row(k(RemoteAction.guide), l.tvHelpGuide),
+                          row('${k(RemoteAction.options)} / ${l.tvHelpKeyLongOk}', l.tvHelpOptions),
+                          row(k(RemoteAction.audio), l.tvHelpAudio),
+                          row(k(RemoteAction.hbbtv), l.tvHelpHbbtv),
+                          row('⏯', l.tvHelpPlayPause),
+                          row('⏺', l.tvHelpRecord),
+                          row('Home / Esc', l.tvHelpHome),
+                        ]),
+                      ),
+                      const SizedBox(width: 40),
+                      Expanded(
+                        child: column(l.tvHelpInList, [
+                          row('OK', l.tvHelpListOk),
+                          row(l.tvHelpKeyLongOk, l.tvHelpListLongOk),
+                          row('→', l.tvHelpListRight),
+                          row('↑', l.tvHelpListTop),
+                          row('0 – 9', l.tvHelpListDigits),
+                          row(l.tvHelpKeyBack, l.tvHelpListBack),
+                          const SizedBox(height: 6),
+                          Text(close > 0 ? l.tvHelpListClose(close) : l.tvHelpListCloseNever,
+                              style: const TextStyle(color: Colors.white60, fontSize: 15)),
+                        ]),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  autofocus: true,
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(l.commonClose),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _NextUpNote extends StatelessWidget {
   const _NextUpNote({required this.event, required this.config, required this.channel});
 
@@ -1647,9 +1910,11 @@ class _StreamFacts extends StatelessWidget {
     final sound = info.selectedAudio;
     final soundText = sound == null ? null : [sound.label, ?sound.details].join(' · ');
     final more = info.audio.length > 1 ? '  (${context.l10n.tvAudioTrackCount(info.audio.length)})' : '';
-    return Wrap(
-      spacing: 8,
-      runSpacing: 6,
+    // One under the other at the banner's right edge.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 6,
       children: [
         if (picture.isNotEmpty) _Chip(icon: Icons.hd_outlined, text: picture, color: tvPictureColor(info.grade)),
         if (soundText != null)
@@ -1706,7 +1971,9 @@ class _Chip extends StatelessWidget {
         children: [
           Icon(icon, size: 16, color: color),
           const SizedBox(width: 6),
-          Text(text, style: TextStyle(color: color, fontSize: 14)),
+          Flexible(
+            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontSize: 14)),
+          ),
         ],
       ),
     );
@@ -1744,13 +2011,6 @@ class _InfoBanner extends ConsumerWidget {
 
   /// Its picture and sound - resolution, format, sound track.
   final TvPlayer? player;
-
-  /// The keys as assigned (Einstellungen → Tasten der Fernbedienung).
-  static String _hint(BuildContext context, WidgetRef ref) {
-    final keys = ref.watch(remoteKeysProvider);
-    String k(RemoteAction a) => remoteKeyHint(keys, a);
-    return context.l10n.tvBannerKeyHint(k(RemoteAction.guide), k(RemoteAction.options));
-  }
 
   /// "Heute 20:15 – 21:45" / "Morgen 06:00 – 06:30" / "Mo 20:15 – …".
   static String _when(BuildContext context, E2Event e) {
@@ -1809,79 +2069,140 @@ class _InfoBanner extends ConsumerWidget {
     final nn = nowNextFor(epg, channel, DateTime.now());
     final now = nn.now, next = nn.next;
     final lookingAhead = ahead > 0 && link == null;
+    final showFacts = player != null && link == null && !lookingAhead;
     final banner = Container(
       color: Colors.black.withValues(alpha: 0.75),
       padding: const EdgeInsets.fromLTRB(40, 20, 40, 28),
-      child: Row(
+      // Always the same height - whatever the channel, programme or facts.
+      child: SizedBox(
+        height: _BannerChannel.height,
+        child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Picon(config: config, channel: channel, width: 150, height: 90),
+          // Logo and name stacked - the programme starts at the top beside
+          // them, the banner stays low.
+          _BannerChannel(
+            logo: Picon(config: config, channel: channel, width: 150, height: 90),
+            name: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${channel.number} · ${channel.name}', maxLines: 1, softWrap: false, style: _BannerChannel.style),
+                TvEncryptedLock(serviceRef: channel.ref, size: 15),
+              ],
+            ),
+          ),
           const SizedBox(width: 28),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TvChannelName('${channel.number} · ${channel.name}',
-                    serviceRef: channel.ref,
-                    style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
                 // What's on comes from the bouquet's now and next, loaded
                 // beforehand - shown at once, while the channel still tunes.
                 if (lookingAhead) ...[
                   _later(context, ref),
                 ] else if (now != null) ...[
-                  Text('${hhmm(now.begin)} – ${hhmm(now.end)}   ${now.title}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20)),
-                  const SizedBox(height: 8),
-                  EventProgress(event: now, width: 520),
+                  // The title big, its time at the right end.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                        child: Text(now.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w600)),
+                      ),
+                      const SizedBox(width: 16),
+                      Text('${hhmm(now.begin)} – ${hhmm(now.end)}',
+                          style: const TextStyle(color: Colors.white70, fontSize: 22)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  EventProgress(event: now, height: 6),
                 ] else
                   Text(nowNext.hasValue ? context.l10n.tvNoProgramInfo : context.l10n.commonLoading,
-                      style: const TextStyle(color: Colors.white54, fontSize: 18)),
-                if (next != null && !lookingAhead) ...[
-                  const SizedBox(height: 8),
-                  Text('${context.l10n.tvThen} ${hhmm(next.begin)}   ${next.title}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 17)),
+                      style: const TextStyle(color: Colors.white54, fontSize: 20)),
+                if (next != null && !lookingAhead && link == null) ...[
+                  const SizedBox(height: 10),
+                  Text(context.l10n.tvBannerNext(next.title),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 21)),
                 ],
-                // The connection setup below it, in the stream facts' place.
+                // The connection setup below it while the channel tunes.
                 if (link case final link?) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   ConnectionChain(view: link),
-                ],
-                if (player case final player? when link == null && !lookingAhead) ...[
-                  const SizedBox(height: 10),
-                  ValueListenableBuilder(
-                    valueListenable: player.info,
-                    builder: (context, info, _) => _StreamFacts(info: info, transcoded: config.streamPort == 8002),
-                  ),
                 ],
               ],
             ),
           ),
-          if (!inList) ...[
-            const SizedBox(width: 20),
-            Column(
+          // Right: the clock, picture / sound / stream one under the other,
+          // the satellite signal (only while the picture runs).
+          // Its place is kept while tuning and under the channel list: the
+          // programme beside it never moves.
+          const SizedBox(width: 32),
+          SizedBox(
+            width: _BannerChannel.factsWidth,
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const TvClock(style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Text(_hint(context, ref),
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 14)),
+                // No clock (the channel list has one), no key hints (the
+                // list's "Bedienung") - the banner stays low.
+                if (player case final player? when showFacts) ...[
+                  ValueListenableBuilder(
+                    valueListenable: player.info,
+                    builder: (context, info, _) => _StreamFacts(info: info, transcoded: config.streamPort == 8002),
+                  ),
+                  const SizedBox(height: 8),
+                  TvSignalBadge(channel: channel),
+                ],
               ],
             ),
-          ],
+          ),
         ],
+        ),
       ),
     );
-    // The satellite signal small in the bottom right corner - only while
-    // the picture runs (asked only while the banner is up).
-    return Stack(
-      children: [
-        banner,
-        if (player != null && link == null) Positioned(right: 40, bottom: 6, child: TvSignalBadge(channel: channel)),
-      ],
-    );
+    return banner;
   }
+}
+
+/// The banner's left column: the channel's logo, its number and name
+/// below it.
+class _BannerChannel extends StatelessWidget {
+  const _BannerChannel({required this.logo, required this.name});
+
+  final Widget logo;
+
+  /// One line - a long name gets smaller instead of wrapping, the banner
+  /// keeps its height.
+  final Widget name;
+
+  /// The banner's content height (logo and name, the programme, the facts
+  /// with the clock - the tallest of them).
+  static const height = 132.0;
+
+  /// The right column (clock, picture / sound / stream) - always this wide.
+  static const factsWidth = 400.0;
+
+  static const style = TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold);
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 220,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            logo,
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 28,
+              child: FittedBox(fit: BoxFit.scaleDown, child: name),
+            ),
+          ],
+        ),
+      );
 }
 
 /// The Internet-TV channel on air, like [_InfoBanner]: logo, its number in
@@ -1901,27 +2222,27 @@ class _IptvInfoBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final keys = ref.watch(remoteKeysProvider);
-    String k(RemoteAction a) => remoteKeyHint(keys, a);
     final facts = iptvChannelFacts(channel);
     return Container(
       color: Colors.black.withValues(alpha: 0.75),
       padding: const EdgeInsets.fromLTRB(40, 20, 40, 28),
-      child: Row(
+      // Always the same height - whatever the channel, programme or facts.
+      child: SizedBox(
+        height: _BannerChannel.height,
+        child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          IptvLogo(channel: channel, width: 150, height: 90),
+          _BannerChannel(
+            logo: IptvLogo(channel: channel, width: 150, height: 90),
+            name: Text(number == null ? channel.name : '$number · ${channel.name}',
+                maxLines: 1, softWrap: false, style: _BannerChannel.style),
+          ),
           const SizedBox(width: 28),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(number == null ? channel.name : '$number · ${channel.name}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
                 Text(context.l10n.iptvListName,
                     style: const TextStyle(color: brandGreen, fontSize: 18, fontWeight: FontWeight.w600)),
                 if (facts.isNotEmpty) ...[
@@ -1935,8 +2256,17 @@ class _IptvInfoBanner extends ConsumerWidget {
                   const SizedBox(height: 10),
                   ConnectionChain(view: link),
                 ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 32),
+          SizedBox(
+            width: _BannerChannel.factsWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
                 if (player case final player? when link == null) ...[
-                  const SizedBox(height: 10),
                   ValueListenableBuilder(
                     valueListenable: player.info,
                     builder: (context, info, _) => _StreamFacts(info: info, transcoded: null),
@@ -1945,19 +2275,8 @@ class _IptvInfoBanner extends ConsumerWidget {
               ],
             ),
           ),
-          if (!inList) ...[
-            const SizedBox(width: 20),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                const TvClock(style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Text(context.l10n.iptvBannerKeyHint(k(RemoteAction.options)),
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 14)),
-              ],
-            ),
-          ],
         ],
+        ),
       ),
     );
   }
@@ -2429,6 +2748,14 @@ class _ChannelListState extends ConsumerState<_ChannelList> with TvChannelMoveMi
                 ),
                 const Spacer(),
                 // Like Radio's: the settings top right, next to the clock.
+                // How TV is used (a popup) - left of the settings.
+                _BouquetChip(
+                  label: context.l10n.tvHelpButton,
+                  icon: Icons.info_outline,
+                  compact: true,
+                  onTap: () => showDialog<void>(context: context, builder: (_) => const _TvHelp()),
+                ),
+                const SizedBox(width: 8),
                 _BouquetChip(label: context.l10n.tvSettingsButton, icon: Icons.settings, compact: true, onTap: widget.onSettings),
                 const SizedBox(width: 16),
                 const TvClock(),

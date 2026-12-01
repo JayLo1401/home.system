@@ -111,14 +111,6 @@
   },
   "iptvNoGuide": "Kein Programmführer für Internet-TV",
   "iptvNoGuideSentence": "Für Internet-TV-Sender gibt es keinen Programmführer.",
-  "iptvBannerKeyHint": "↑/↓ Senderliste  ·  {optionsKey} Optionen  ·  Zurück voriger Sender",
-  "@iptvBannerKeyHint": {
-    "placeholders": {
-      "optionsKey": {
-        "type": "String"
-      }
-    }
-  },
   "iptvGeoBlocked": "Evtl. nur im eigenen Land empfangbar (Geo-Sperre)",
   "iptvNotAlways": "Sendet nicht rund um die Uhr",
   "iptvSource": "Quelle: offener Senderkatalog iptv-org (github.com/iptv-org/iptv)",

@@ -2210,12 +2210,6 @@ abstract class AppLocalizations {
   /// **'Für Internet-TV-Sender gibt es keinen Programmführer.'**
   String get iptvNoGuideSentence;
 
-  /// No description provided for @iptvBannerKeyHint.
-  ///
-  /// In de, this message translates to:
-  /// **'↑/↓ Senderliste  ·  {optionsKey} Optionen  ·  Zurück voriger Sender'**
-  String iptvBannerKeyHint(String optionsKey);
-
   /// No description provided for @iptvGeoBlocked.
   ///
   /// In de, this message translates to:
@@ -9658,6 +9652,18 @@ abstract class AppLocalizations {
   /// **'Infoleiste nach dem Umschalten'**
   String get settingsTvInfoSeconds;
 
+  /// No description provided for @settingsTvListClose.
+  ///
+  /// In de, this message translates to:
+  /// **'Senderliste schließt nach'**
+  String get settingsTvListClose;
+
+  /// No description provided for @settingsTvListCloseNever.
+  ///
+  /// In de, this message translates to:
+  /// **'Nie'**
+  String get settingsTvListCloseNever;
+
   /// No description provided for @settingsTvInfoSecondsValue.
   ///
   /// In de, this message translates to:
@@ -9691,7 +9697,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTvViewHelp.
   ///
   /// In de, this message translates to:
-  /// **'Wie lange Sender und Sendung nach dem Umschalten unten eingeblendet bleiben, und wie groß die Senderliste schreibt – vor allem die Zeile mit der laufenden Sendung.'**
+  /// **'Wie lange Sender und Sendung nach dem Umschalten unten eingeblendet bleiben, wann sich die Senderliste ohne Tastendruck von selbst schließt, und wie groß die Senderliste schreibt – vor allem die Zeile mit der laufenden Sendung.'**
   String get settingsTvViewHelp;
 
   /// No description provided for @settingsTvListInfo.
@@ -10000,6 +10006,180 @@ abstract class AppLocalizations {
   /// **'Als Nächstes · gleich'**
   String get tvNextUpNow;
 
+  /// No description provided for @tvDigitNoChannel.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Sender mit dieser Nummer'**
+  String get tvDigitNoChannel;
+
+  /// No description provided for @tvHelpButton.
+  ///
+  /// In de, this message translates to:
+  /// **'Bedienung'**
+  String get tvHelpButton;
+
+  /// No description provided for @tvHelpTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'TV bedienen'**
+  String get tvHelpTitle;
+
+  /// No description provided for @tvHelpInPicture.
+  ///
+  /// In de, this message translates to:
+  /// **'Im Bild'**
+  String get tvHelpInPicture;
+
+  /// No description provided for @tvHelpInList.
+  ///
+  /// In de, this message translates to:
+  /// **'In der Senderliste'**
+  String get tvHelpInList;
+
+  /// No description provided for @tvHelpKeyBack.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurück'**
+  String get tvHelpKeyBack;
+
+  /// No description provided for @tvHelpKeyLongOk.
+  ///
+  /// In de, this message translates to:
+  /// **'OK lang'**
+  String get tvHelpKeyLongOk;
+
+  /// No description provided for @tvHelpKeyChannel.
+  ///
+  /// In de, this message translates to:
+  /// **'Kanal + / −'**
+  String get tvHelpKeyChannel;
+
+  /// No description provided for @tvHelpOk.
+  ///
+  /// In de, this message translates to:
+  /// **'Infobanner zeigen oder schließen'**
+  String get tvHelpOk;
+
+  /// No description provided for @tvHelpUpDown.
+  ///
+  /// In de, this message translates to:
+  /// **'Senderliste öffnen'**
+  String get tvHelpUpDown;
+
+  /// No description provided for @tvHelpChannel.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächster / vorheriger Sender'**
+  String get tvHelpChannel;
+
+  /// No description provided for @tvHelpDigits.
+  ///
+  /// In de, this message translates to:
+  /// **'Sender über seine Nummer – der Balken zeigt, wie lange noch Zeit für die nächste Ziffer bleibt; OK schaltet sofort um'**
+  String get tvHelpDigits;
+
+  /// No description provided for @tvHelpRightLeft.
+  ///
+  /// In de, this message translates to:
+  /// **'Spätere Sendungen des Senders / zurück zu jetzt'**
+  String get tvHelpRightLeft;
+
+  /// No description provided for @tvHelpBack.
+  ///
+  /// In de, this message translates to:
+  /// **'Infobanner schließen, sonst zum vorher gesehenen Sender'**
+  String get tvHelpBack;
+
+  /// No description provided for @tvHelpGuide.
+  ///
+  /// In de, this message translates to:
+  /// **'Programmführer'**
+  String get tvHelpGuide;
+
+  /// No description provided for @tvHelpOptions.
+  ///
+  /// In de, this message translates to:
+  /// **'Optionen: Programm, Tonspur, HbbTV, Aufnehmen, TV beenden'**
+  String get tvHelpOptions;
+
+  /// No description provided for @tvHelpAudio.
+  ///
+  /// In de, this message translates to:
+  /// **'Tonspur wählen'**
+  String get tvHelpAudio;
+
+  /// No description provided for @tvHelpHbbtv.
+  ///
+  /// In de, this message translates to:
+  /// **'HbbTV des Senders'**
+  String get tvHelpHbbtv;
+
+  /// No description provided for @tvHelpPlayPause.
+  ///
+  /// In de, this message translates to:
+  /// **'Timeshift: anhalten und weiterspielen'**
+  String get tvHelpPlayPause;
+
+  /// No description provided for @tvHelpRecord.
+  ///
+  /// In de, this message translates to:
+  /// **'Laufende Sendung aufnehmen'**
+  String get tvHelpRecord;
+
+  /// No description provided for @tvHelpHome.
+  ///
+  /// In de, this message translates to:
+  /// **'TV beenden, zurück zu Home'**
+  String get tvHelpHome;
+
+  /// No description provided for @tvHelpListOk.
+  ///
+  /// In de, this message translates to:
+  /// **'Sender abspielen (laufender Sender: zurück zum Bild)'**
+  String get tvHelpListOk;
+
+  /// No description provided for @tvHelpListLongOk.
+  ///
+  /// In de, this message translates to:
+  /// **'Optionen des Senders, z. B. verschieben'**
+  String get tvHelpListLongOk;
+
+  /// No description provided for @tvHelpListRight.
+  ///
+  /// In de, this message translates to:
+  /// **'Programm des Senders (Internet-TV: Optionen)'**
+  String get tvHelpListRight;
+
+  /// No description provided for @tvHelpListTop.
+  ///
+  /// In de, this message translates to:
+  /// **'Ganz oben: die Senderlisten, Bedienung und TV-Einstellungen'**
+  String get tvHelpListTop;
+
+  /// No description provided for @tvHelpListDigits.
+  ///
+  /// In de, this message translates to:
+  /// **'Liste schließt, Sender über seine Nummer'**
+  String get tvHelpListDigits;
+
+  /// No description provided for @tvHelpListBack.
+  ///
+  /// In de, this message translates to:
+  /// **'Senderliste schließen'**
+  String get tvHelpListBack;
+
+  /// No description provided for @tvHelpListCloseNever.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Senderliste bleibt offen, bis man sie schließt (Einstellungen → TV).'**
+  String get tvHelpListCloseNever;
+
+  /// No description provided for @tvHelpListClose.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Tastendruck schließt die Senderliste nach {seconds} s (Einstellungen → TV).'**
+  String tvHelpListClose(int seconds);
+
   /// No description provided for @tvNextUpInMinutes.
   ///
   /// In de, this message translates to:
@@ -10018,12 +10198,6 @@ abstract class AppLocalizations {
   /// **'Receiver einrichten'**
   String get tvSetUpReceiver;
 
-  /// Key hint in the info banner; the placeholders are the names of the assigned remote keys.
-  ///
-  /// In de, this message translates to:
-  /// **'↑/↓ Senderliste  ·  {guideKey} Programm  ·  {optionsKey} oder OK lang Optionen  ·  Zurück voriger Sender'**
-  String tvBannerKeyHint(String guideKey, String optionsKey);
-
   /// No description provided for @tvNoProgramInfo.
   ///
   /// In de, this message translates to:
@@ -10041,6 +10215,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Danach'**
   String get tvThen;
+
+  /// No description provided for @tvBannerNext.
+  ///
+  /// In de, this message translates to:
+  /// **'Als Nächstes: {title}'**
+  String tvBannerNext(String title);
 
   /// Channel list with info: the channel on air plays fine, OK closes the list.
   ///

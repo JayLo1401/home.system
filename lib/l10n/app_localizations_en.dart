@@ -1219,11 +1219,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'There’s no TV guide for Internet TV channels.';
 
   @override
-  String iptvBannerKeyHint(String optionsKey) {
-    return '↑/↓ Channel list  ·  $optionsKey Options  ·  Back previous channel';
-  }
-
-  @override
   String get iptvGeoBlocked =>
       'Possibly only receivable in its own country (geo-blocking)';
 
@@ -5725,6 +5720,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTvInfoSeconds => 'Info bar after switching';
 
   @override
+  String get settingsTvListClose => 'Channel list closes after';
+
+  @override
+  String get settingsTvListCloseNever => 'Never';
+
+  @override
   String settingsTvInfoSecondsValue(int seconds) {
     return '$seconds s';
   }
@@ -5743,7 +5744,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTvViewHelp =>
-      'How long channel and programme stay at the bottom after switching, and how big the channel list writes – above all the line with the programme on now.';
+      'How long channel and programme stay at the bottom after switching, when the channel list closes by itself without a key press, and how big the channel list writes – above all the line with the programme on now.';
 
   @override
   String get settingsTvListInfo => 'Channel list with info on the right';
@@ -5933,6 +5934,102 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tvNextUpNow => 'Up next · starting now';
 
   @override
+  String get tvDigitNoChannel => 'No channel with this number';
+
+  @override
+  String get tvHelpButton => 'How to use';
+
+  @override
+  String get tvHelpTitle => 'Using TV';
+
+  @override
+  String get tvHelpInPicture => 'Watching';
+
+  @override
+  String get tvHelpInList => 'In the channel list';
+
+  @override
+  String get tvHelpKeyBack => 'Back';
+
+  @override
+  String get tvHelpKeyLongOk => 'Hold OK';
+
+  @override
+  String get tvHelpKeyChannel => 'Channel + / −';
+
+  @override
+  String get tvHelpOk => 'Show or close the info banner';
+
+  @override
+  String get tvHelpUpDown => 'Open the channel list';
+
+  @override
+  String get tvHelpChannel => 'Next / previous channel';
+
+  @override
+  String get tvHelpDigits =>
+      'Channel by its number – the bar shows how long the next digit can still be typed; OK switches right away';
+
+  @override
+  String get tvHelpRightLeft => 'The channel\'s later programmes / back to now';
+
+  @override
+  String get tvHelpBack =>
+      'Close the info banner, else back to the channel watched before';
+
+  @override
+  String get tvHelpGuide => 'Programme guide';
+
+  @override
+  String get tvHelpOptions =>
+      'Options: guide, sound track, HbbTV, record, leave TV';
+
+  @override
+  String get tvHelpAudio => 'Choose the sound track';
+
+  @override
+  String get tvHelpHbbtv => 'The channel\'s HbbTV';
+
+  @override
+  String get tvHelpPlayPause => 'Timeshift: pause and play on';
+
+  @override
+  String get tvHelpRecord => 'Record the programme on now';
+
+  @override
+  String get tvHelpHome => 'Leave TV, back to Home';
+
+  @override
+  String get tvHelpListOk =>
+      'Play the channel (the one on air: back to the picture)';
+
+  @override
+  String get tvHelpListLongOk => 'The channel\'s options, e.g. move';
+
+  @override
+  String get tvHelpListRight =>
+      'The channel\'s programme (Internet TV: options)';
+
+  @override
+  String get tvHelpListTop =>
+      'At the top: the channel lists, this help and TV settings';
+
+  @override
+  String get tvHelpListDigits => 'The list closes, channel by its number';
+
+  @override
+  String get tvHelpListBack => 'Close the channel list';
+
+  @override
+  String get tvHelpListCloseNever =>
+      'The channel list stays open until it is closed (Settings → TV).';
+
+  @override
+  String tvHelpListClose(int seconds) {
+    return 'Without a key press the channel list closes after $seconds s (Settings → TV).';
+  }
+
+  @override
   String tvNextUpInMinutes(int minutes) {
     return 'Up next · in $minutes min';
   }
@@ -5945,11 +6042,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tvSetUpReceiver => 'Set up receiver';
 
   @override
-  String tvBannerKeyHint(String guideKey, String optionsKey) {
-    return '↑/↓ Channel list  ·  $guideKey Guide  ·  $optionsKey or hold OK Options  ·  Back previous channel';
-  }
-
-  @override
   String get tvNoProgramInfo => 'No program info';
 
   @override
@@ -5957,6 +6049,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tvThen => 'Next';
+
+  @override
+  String tvBannerNext(String title) {
+    return 'Up next: $title';
+  }
 
   @override
   String get tvListOnAir => 'On now – OK back to the picture';

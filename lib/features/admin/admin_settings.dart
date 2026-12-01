@@ -32,7 +32,7 @@ import '../browser/browser_settings.dart';
 import '../dashboard/dashboard_mini_player.dart' show dashboardPopupPositionLabel;
 import '../launcher/launcher_providers.dart';
 import '../settings/ha_settings_screen.dart' show haLinkStatusText;
-import '../settings/settings_screen.dart' show tvFrameRateLabel, tvListTextLabel;
+import '../settings/settings_screen.dart' show tvFrameRateLabel, tvListCloseLabel, tvListTextLabel;
 import '../tv/tv_providers.dart';
 import '../tv/tv_reminder_providers.dart' show tvReminderLeadProvider;
 import '../tv/tv_timeshift.dart' show TvTimeshiftMode, TvTimeshiftStore, tvTimeshiftMinuteChoices, tvTimeshiftProvider;
@@ -548,6 +548,19 @@ class AdminSettings implements AdminSettingsSource {
                 final s = _int(v);
                 if (s == null || !TvViewSettings.infoSecondChoices.contains(s)) return Future.value(l.adminInvalidValue);
                 return setTvView((t) => t.copyWith(infoSeconds: s));
+              },
+            ),
+            _Setting(
+              id: 'tvListCloseSeconds',
+              label: l.settingsTvListClose,
+              help: l.settingsTvViewHelp,
+              type: 'choice',
+              options: [for (final s in TvViewSettings.listCloseChoices) ('$s', tvListCloseLabel(l, s))],
+              get: () => '${tvView.listCloseSeconds}',
+              set: (v) {
+                final s = _int(v);
+                if (s == null || !TvViewSettings.listCloseChoices.contains(s)) return Future.value(l.adminInvalidValue);
+                return setTvView((t) => t.copyWith(listCloseSeconds: s));
               },
             ),
             _Setting(

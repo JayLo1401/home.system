@@ -930,8 +930,12 @@ class SettingsRepository {
       'always' || 'tv' => TvFrameRate.auto,
       _ => TvFrameRate.values.where((v) => v.name == frameRate).firstOrNull,
     };
+    final listClose = int.tryParse(await _db.getSetting('tv_list_close_seconds') ?? '');
     return TvViewSettings(
       infoSeconds: TvViewSettings.infoSecondChoices.contains(seconds) ? seconds! : TvViewSettings.defaults.infoSeconds,
+      listCloseSeconds: TvViewSettings.listCloseChoices.contains(listClose)
+          ? listClose!
+          : TvViewSettings.defaults.listCloseSeconds,
       listText: TvListTextSize.values.where((v) => v.name == text).firstOrNull ?? TvViewSettings.defaults.listText,
       listInfo: info == null ? TvViewSettings.defaults.listInfo : info != 'false',
       frameRate: rate ?? (oldMatch == 'false' ? TvFrameRate.keep : TvViewSettings.defaults.frameRate),
@@ -940,6 +944,7 @@ class SettingsRepository {
 
   Future<void> setTvView(TvViewSettings value) async {
     await _db.setSetting('tv_info_seconds', '${value.infoSeconds}');
+    await _db.setSetting('tv_list_close_seconds', '${value.listCloseSeconds}');
     await _db.setSetting('tv_list_text', value.listText.name);
     await _db.setSetting('tv_list_info', '${value.listInfo}');
     await _db.setSetting('tv_frame_rate', value.frameRate.name);
@@ -1211,6 +1216,7 @@ class TvViewSettings {
   const TvViewSettings({
     required this.infoSeconds,
     required this.listText,
+    this.listCloseSeconds = 30,
     this.listInfo = true,
     this.frameRate = TvFrameRate.auto,
   });
@@ -1219,7 +1225,14 @@ class TvViewSettings {
 
   static const infoSecondChoices = [2, 3, 4, 5, 6, 8, 10, 15, 20, 30];
 
+  /// The channel list's time without a key: 0 = it stays open.
+  static const listCloseChoices = [10, 15, 20, 30, 45, 60, 90, 120, 0];
+
   final int infoSeconds;
+
+  /// The channel list closes by itself after this many seconds without a
+  /// key (0: never).
+  final int listCloseSeconds;
   final TvListTextSize listText;
 
   /// "Senderliste mit Info rechts": the channel list in the middle, the
@@ -1230,9 +1243,16 @@ class TvViewSettings {
   /// The screen's refresh rate matched to the signal (Android) - or not.
   final TvFrameRate frameRate;
 
-  TvViewSettings copyWith({int? infoSeconds, TvListTextSize? listText, bool? listInfo, TvFrameRate? frameRate}) =>
+  TvViewSettings copyWith({
+    int? infoSeconds,
+    int? listCloseSeconds,
+    TvListTextSize? listText,
+    bool? listInfo,
+    TvFrameRate? frameRate,
+  }) =>
       TvViewSettings(
         infoSeconds: infoSeconds ?? this.infoSeconds,
+        listCloseSeconds: listCloseSeconds ?? this.listCloseSeconds,
         listText: listText ?? this.listText,
         listInfo: listInfo ?? this.listInfo,
         frameRate: frameRate ?? this.frameRate,
@@ -1242,10 +1262,11 @@ class TvViewSettings {
   bool operator ==(Object other) =>
       other is TvViewSettings &&
       other.infoSeconds == infoSeconds &&
+      other.listCloseSeconds == listCloseSeconds &&
       other.listText == listText &&
       other.listInfo == listInfo &&
       other.frameRate == frameRate;
 
   @override
-  int get hashCode => Object.hash(infoSeconds, listText, listInfo, frameRate);
+  int get hashCode => Object.hash(infoSeconds, listCloseSeconds, listText, listInfo, frameRate);
 }

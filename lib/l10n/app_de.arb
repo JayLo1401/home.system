@@ -608,14 +608,6 @@
   },
   "iptvNoGuide": "Kein Programmführer für Internet-TV",
   "iptvNoGuideSentence": "Für Internet-TV-Sender gibt es keinen Programmführer.",
-  "iptvBannerKeyHint": "↑/↓ Senderliste  ·  {optionsKey} Optionen  ·  Zurück voriger Sender",
-  "@iptvBannerKeyHint": {
-    "placeholders": {
-      "optionsKey": {
-        "type": "String"
-      }
-    }
-  },
   "iptvGeoBlocked": "Evtl. nur im eigenen Land empfangbar (Geo-Sperre)",
   "iptvNotAlways": "Sendet nicht rund um die Uhr",
   "iptvSource": "Quelle: offener Senderkatalog iptv-org (github.com/iptv-org/iptv)",
@@ -3649,6 +3641,8 @@
     }
   },
   "settingsTvInfoSeconds": "Infoleiste nach dem Umschalten",
+  "settingsTvListClose": "Senderliste schließt nach",
+  "settingsTvListCloseNever": "Nie",
   "settingsTvInfoSecondsValue": "{seconds} s",
   "@settingsTvInfoSecondsValue": {
     "placeholders": {
@@ -3661,7 +3655,7 @@
   "settingsTvListTextNormal": "Normal",
   "settingsTvListTextLarge": "Groß",
   "settingsTvListTextExtraLarge": "Sehr groß",
-  "settingsTvViewHelp": "Wie lange Sender und Sendung nach dem Umschalten unten eingeblendet bleiben, und wie groß die Senderliste schreibt – vor allem die Zeile mit der laufenden Sendung.",
+  "settingsTvViewHelp": "Wie lange Sender und Sendung nach dem Umschalten unten eingeblendet bleiben, wann sich die Senderliste ohne Tastendruck von selbst schließt, und wie groß die Senderliste schreibt – vor allem die Zeile mit der laufenden Sendung.",
   "settingsTvListInfo": "Senderliste mit Info rechts",
   "settingsTvListInfoHelp": "Die Senderliste steht in der Mitte, rechts daneben immer Sendung, Beschreibung und was danach kommt – für den markierten Sender. OK auf dem laufenden Sender führt zurück zum Bild (oder startet ihn neu, wenn er kein Bild hat). Aus: die Senderliste am Rand wie bisher.",
   "settingsTvFrameRate": "Bildwiederholfrequenz an Signal anpassen",
@@ -3805,6 +3799,42 @@
   },
   "tvAllProgramsOfThisChannel": "Alle Sendungen von diesem Sender",
   "tvNextUpNow": "Als Nächstes · gleich",
+  "tvDigitNoChannel": "Kein Sender mit dieser Nummer",
+  "tvHelpButton": "Bedienung",
+  "tvHelpTitle": "TV bedienen",
+  "tvHelpInPicture": "Im Bild",
+  "tvHelpInList": "In der Senderliste",
+  "tvHelpKeyBack": "Zurück",
+  "tvHelpKeyLongOk": "OK lang",
+  "tvHelpKeyChannel": "Kanal + / −",
+  "tvHelpOk": "Infobanner zeigen oder schließen",
+  "tvHelpUpDown": "Senderliste öffnen",
+  "tvHelpChannel": "Nächster / vorheriger Sender",
+  "tvHelpDigits": "Sender über seine Nummer – der Balken zeigt, wie lange noch Zeit für die nächste Ziffer bleibt; OK schaltet sofort um",
+  "tvHelpRightLeft": "Spätere Sendungen des Senders / zurück zu jetzt",
+  "tvHelpBack": "Infobanner schließen, sonst zum vorher gesehenen Sender",
+  "tvHelpGuide": "Programmführer",
+  "tvHelpOptions": "Optionen: Programm, Tonspur, HbbTV, Aufnehmen, TV beenden",
+  "tvHelpAudio": "Tonspur wählen",
+  "tvHelpHbbtv": "HbbTV des Senders",
+  "tvHelpPlayPause": "Timeshift: anhalten und weiterspielen",
+  "tvHelpRecord": "Laufende Sendung aufnehmen",
+  "tvHelpHome": "TV beenden, zurück zu Home",
+  "tvHelpListOk": "Sender abspielen (laufender Sender: zurück zum Bild)",
+  "tvHelpListLongOk": "Optionen des Senders, z. B. verschieben",
+  "tvHelpListRight": "Programm des Senders (Internet-TV: Optionen)",
+  "tvHelpListTop": "Ganz oben: die Senderlisten, Bedienung und TV-Einstellungen",
+  "tvHelpListDigits": "Liste schließt, Sender über seine Nummer",
+  "tvHelpListBack": "Senderliste schließen",
+  "tvHelpListCloseNever": "Die Senderliste bleibt offen, bis man sie schließt (Einstellungen → TV).",
+  "tvHelpListClose": "Ohne Tastendruck schließt die Senderliste nach {seconds} s (Einstellungen → TV).",
+  "@tvHelpListClose": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "tvNextUpInMinutes": "Als Nächstes · in {minutes} Min.",
   "@tvNextUpInMinutes": {
     "placeholders": {
@@ -3815,21 +3845,17 @@
   },
   "tvNotSetUpIntro": "Fernsehen vom eigenen Sat-Receiver: Senderlisten, Senderlogos und Programmführer kommen direkt vom Enigma2-Receiver (z. B. GigaBlue, VU+, Dreambox mit OpenWebif) im Heimnetz.",
   "tvSetUpReceiver": "Receiver einrichten",
-  "tvBannerKeyHint": "↑/↓ Senderliste  ·  {guideKey} Programm  ·  {optionsKey} oder OK lang Optionen  ·  Zurück voriger Sender",
-  "@tvBannerKeyHint": {
-    "description": "Key hint in the info banner; the placeholders are the names of the assigned remote keys.",
+  "tvNoProgramInfo": "Keine Programminformation",
+  "tvNoProgramInfoSentence": "Keine Programminformation.",
+  "tvThen": "Danach",
+  "tvBannerNext": "Als Nächstes: {title}",
+  "@tvBannerNext": {
     "placeholders": {
-      "guideKey": {
-        "type": "String"
-      },
-      "optionsKey": {
+      "title": {
         "type": "String"
       }
     }
   },
-  "tvNoProgramInfo": "Keine Programminformation",
-  "tvNoProgramInfoSentence": "Keine Programminformation.",
-  "tvThen": "Danach",
   "@tvThen": {
     "description": "Before the start time and title of the programme after the current one."
   },

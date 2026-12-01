@@ -448,6 +448,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       stepper(l.settingsTvInfoSeconds, l.settingsTvInfoSecondsValue(view.infoSeconds), (d) {
         notifier.set(view.copyWith(infoSeconds: seconds[(secondsIndex + d).clamp(0, seconds.length - 1)]));
       }),
+      stepper(l.settingsTvListClose, tvListCloseLabel(l, view.listCloseSeconds), (d) {
+        const close = TvViewSettings.listCloseChoices;
+        final i = close.indexOf(view.listCloseSeconds).clamp(0, close.length - 1);
+        notifier.set(view.copyWith(listCloseSeconds: close[(i + d).clamp(0, close.length - 1)]));
+      }),
       stepper(l.settingsTvListText, tvListTextLabel(l, view.listText), (d) {
         notifier.set(view.copyWith(listText: sizes[(view.listText.index + d).clamp(0, sizes.length - 1)]));
       }),
@@ -2077,6 +2082,10 @@ String tvFrameRateLabel(AppLocalizations l, TvFrameRate rate) => switch (rate) {
       TvFrameRate.auto => l.settingsTvFrameRateAuto,
       TvFrameRate.keep => l.settingsTvFrameRateKeep,
     };
+
+/// "30 s", "Nie" - when the channel list closes by itself.
+String tvListCloseLabel(AppLocalizations l, int seconds) =>
+    seconds <= 0 ? l.settingsTvListCloseNever : l.settingsTvInfoSecondsValue(seconds);
 
 /// "Normal", "Groß", "Sehr groß" - the channel list's writing.
 String tvListTextLabel(AppLocalizations l, TvListTextSize size) => switch (size) {
