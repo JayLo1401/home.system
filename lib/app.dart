@@ -61,7 +61,7 @@ class HomeSystemApp extends ConsumerWidget {
     ref.watch(haLinkControllerProvider);
     // TV: the notes of the programmes marked in the guide.
     ref.watch(tvReminderControllerProvider);
-    // TV: the screen's refresh rate ("Immer 50 Hz" from the start).
+    // TV: the screen's refresh rate (its setting read from the start).
     ref.watch(screenFrameRateProvider);
     return MaterialApp(
       title: 'Home System',

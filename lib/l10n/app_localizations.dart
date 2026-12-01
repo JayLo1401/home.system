@@ -9721,31 +9721,25 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTvFrameRate.
   ///
   /// In de, this message translates to:
-  /// **'Bildwiederholrate'**
+  /// **'Bildwiederholfrequenz an Signal anpassen'**
   String get settingsTvFrameRate;
 
-  /// No description provided for @settingsTvFrameRateAlways.
+  /// No description provided for @settingsTvFrameRateAuto.
   ///
   /// In de, this message translates to:
-  /// **'Immer 50 Hz'**
-  String get settingsTvFrameRateAlways;
+  /// **'Automatisch anpassen (App)'**
+  String get settingsTvFrameRateAuto;
 
-  /// No description provided for @settingsTvFrameRateTv.
+  /// No description provided for @settingsTvFrameRateKeep.
   ///
   /// In de, this message translates to:
-  /// **'Beim Fernsehen'**
-  String get settingsTvFrameRateTv;
-
-  /// No description provided for @settingsTvFrameRateOff.
-  ///
-  /// In de, this message translates to:
-  /// **'Aus (Einstellung des Geräts)'**
-  String get settingsTvFrameRateOff;
+  /// **'Nicht anpassen (HDMI)'**
+  String get settingsTvFrameRateKeep;
 
   /// No description provided for @settingsTvFrameRateHelp.
   ///
   /// In de, this message translates to:
-  /// **'Fernsehen hat 50 Bilder pro Sekunde. Ein Bildschirm mit 60 Hz zeigt jedes fünfte Bild doppelt (leichtes Ruckeln bei Schwenks und Laufschrift). Jede Umschaltung der Hz lässt das Bild ein paar Sekunden schwarz werden. „Immer 50 Hz“: der Bildschirm bleibt auf 50 Hz, solange Home System zu sehen ist – umgeschaltet wird nur beim Start und beim Wechsel in andere Apps. „Beim Fernsehen“: nur während ein Sender vom Receiver läuft – das Bild wird beim Einschalten und Verlassen von TV kurz schwarz. Ohne Umschaltung überhaupt: am Gerät selbst 50 Hz einstellen (Android-Einstellungen → Display) und hier „Aus“.'**
+  /// **'Fernsehen sendet 50 Bilder pro Sekunde, viele Bildschirme laufen aber mit 60 Hz – dann ruckeln Schwenks und Laufschrift leicht. „Automatisch anpassen“ schaltet den Bildschirm beim Fernsehen auf die Bildrate des Senders und ermöglicht so flüssigere Bilder. Hängt das Gerät per HDMI am Fernseher, kann diese Umschaltung Flackern oder ein kurz schwarzes Bild verursachen – dann „Nicht anpassen“: der Bildschirm bleibt, wie er ist, und gleicht die Bildrate mit Zwischenbildern aus.'**
   String get settingsTvFrameRateHelp;
 
   /// No description provided for @systemStartDashboard.

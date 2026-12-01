@@ -2071,11 +2071,11 @@ class _TvIconButtonState extends State<_TvIconButton> {
   }
 }
 
-/// "Immer 50 Hz", "Beim Fernsehen", "Aus" - the screen's refresh rate.
+/// "Automatisch anpassen (App)", "Nicht anpassen (HDMI)" - the screen's
+/// refresh rate.
 String tvFrameRateLabel(AppLocalizations l, TvFrameRate rate) => switch (rate) {
-      TvFrameRate.always => l.settingsTvFrameRateAlways,
-      TvFrameRate.tv => l.settingsTvFrameRateTv,
-      TvFrameRate.off => l.settingsTvFrameRateOff,
+      TvFrameRate.auto => l.settingsTvFrameRateAuto,
+      TvFrameRate.keep => l.settingsTvFrameRateKeep,
     };
 
 /// "Normal", "Groß", "Sehr groß" - the channel list's writing.

@@ -924,12 +924,17 @@ class SettingsRepository {
     final frameRate = await _db.getSetting('tv_frame_rate');
     // Before the choice there was a switch: off stays off.
     final oldMatch = frameRate == null ? await _db.getSetting('tv_match_frame_rate') : null;
+    // "Immer 50 Hz" / "Beim Fernsehen" of the version before: matched.
+    final rate = switch (frameRate) {
+      'off' => TvFrameRate.keep,
+      'always' || 'tv' => TvFrameRate.auto,
+      _ => TvFrameRate.values.where((v) => v.name == frameRate).firstOrNull,
+    };
     return TvViewSettings(
       infoSeconds: TvViewSettings.infoSecondChoices.contains(seconds) ? seconds! : TvViewSettings.defaults.infoSeconds,
       listText: TvListTextSize.values.where((v) => v.name == text).firstOrNull ?? TvViewSettings.defaults.listText,
       listInfo: info == null ? TvViewSettings.defaults.listInfo : info != 'false',
-      frameRate: TvFrameRate.values.where((v) => v.name == frameRate).firstOrNull ??
-          (oldMatch == 'false' ? TvFrameRate.off : TvViewSettings.defaults.frameRate),
+      frameRate: rate ?? (oldMatch == 'false' ? TvFrameRate.keep : TvViewSettings.defaults.frameRate),
     );
   }
 
@@ -1193,10 +1198,11 @@ enum TvListTextSize {
 }
 
 /// The screen's refresh rate (Android): European TV is 25/50 Hz, a screen at
-/// 60 Hz shows every fifth picture twice (judder). [always]: 50 Hz as long as
-/// Home System is in front - switched once, not at every TV start; [tv]: only
-/// while TV plays; [off]: the device's own setting.
-enum TvFrameRate { always, tv, off }
+/// 60 Hz shows every fifth picture twice (judder). [auto]: matched to the
+/// signal (50 Hz while a receiver channel plays) - smoother; [keep]: the
+/// device's own rate with in-between pictures - for boxes on HDMI, where
+/// every switch can flicker or turn the picture black.
+enum TvFrameRate { auto, keep }
 
 /// TV: the info bar's time after switching, the channel list's writing
 /// and its layout.
@@ -1206,7 +1212,7 @@ class TvViewSettings {
     required this.infoSeconds,
     required this.listText,
     this.listInfo = true,
-    this.frameRate = TvFrameRate.always,
+    this.frameRate = TvFrameRate.auto,
   });
 
   static const defaults = TvViewSettings(infoSeconds: 6, listText: TvListTextSize.large, listInfo: true);
@@ -1221,7 +1227,7 @@ class TvViewSettings {
   /// back to the picture); off: the list at the side as before.
   final bool listInfo;
 
-  /// The screen at 50 Hz (Android) - no judder from 60 Hz.
+  /// The screen's refresh rate matched to the signal (Android) - or not.
   final TvFrameRate frameRate;
 
   TvViewSettings copyWith({int? infoSeconds, TvListTextSize? listText, bool? listInfo, TvFrameRate? frameRate}) =>

@@ -14,21 +14,13 @@ class _FakeDisplay extends DisplayService {
 }
 
 void main() {
-  test('Immer 50 Hz: switched once at the start, TV changes nothing', () {
+  test('Automatisch anpassen: 50 Hz while a receiver channel plays', () {
     final display = _FakeDisplay();
     final rate = ScreenFrameRate(display);
     rate.tvPlaying = true; // before the settings are read: nothing
+    rate.tvPlaying = false;
     expect(display.asked, isEmpty);
-    rate.start(mode: TvFrameRate.always, tvOn: true);
-    rate.tvPlaying = false;
-    rate.tvPlaying = true;
-    rate.tvPlaying = false;
-    expect(display.asked, [50]);
-  });
-
-  test('Beim Fernsehen: 50 Hz while a receiver channel plays', () {
-    final display = _FakeDisplay();
-    final rate = ScreenFrameRate(display)..start(mode: TvFrameRate.tv, tvOn: true);
+    rate.start(mode: TvFrameRate.auto);
     expect(display.asked, isEmpty);
     rate.tvPlaying = true;
     rate.tvPlaying = true;
@@ -36,25 +28,24 @@ void main() {
     expect(display.asked, [50, 0]);
   });
 
-  test('Aus, or TV off: never switched', () {
+  test('Nicht anpassen: never switched', () {
     final display = _FakeDisplay();
-    final rate = ScreenFrameRate(display)..start(mode: TvFrameRate.off, tvOn: true);
+    final rate = ScreenFrameRate(display)..start(mode: TvFrameRate.keep);
     rate.tvPlaying = true;
-    final noTv = ScreenFrameRate(display)..start(mode: TvFrameRate.always, tvOn: false);
-    noTv.tvPlaying = true;
+    rate.tvPlaying = false;
     expect(display.asked, isEmpty);
   });
 
-  test('changing the setting switches right away', () {
+  test('changing the setting while TV plays switches right away', () {
     final display = _FakeDisplay();
-    final rate = ScreenFrameRate(display)..start(mode: TvFrameRate.always, tvOn: true);
-    rate.mode = TvFrameRate.off;
-    rate.mode = TvFrameRate.always;
-    rate.tvOn = false;
-    expect(display.asked, [50, 0, 50, 0]);
+    final rate = ScreenFrameRate(display)..start(mode: TvFrameRate.auto);
+    rate.tvPlaying = true;
+    rate.mode = TvFrameRate.keep;
+    rate.mode = TvFrameRate.auto;
+    expect(display.asked, [50, 0, 50]);
   });
 
-  test('the default is Immer 50 Hz', () {
-    expect(TvViewSettings.defaults.frameRate, TvFrameRate.always);
+  test('the default is Automatisch anpassen', () {
+    expect(TvViewSettings.defaults.frameRate, TvFrameRate.auto);
   });
 }

@@ -530,8 +530,8 @@ class _TvScreenState extends ConsumerState<TvScreen> {
         setState(() => _link = null);
         _showInfo();
       });
-      // European TV is 25/50 Hz: the screen to 50 Hz ("Beim Fernsehen",
-      // Einstellungen → TV; "Immer 50 Hz" is there already).
+      // European TV is 25/50 Hz: the screen to 50 Hz ("Automatisch
+      // anpassen", Einstellungen → TV).
       _frameRate.tvPlaying = true;
     } catch (e) {
       mark('kein Bild: $e');
