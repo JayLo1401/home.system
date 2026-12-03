@@ -144,6 +144,11 @@ extension LauncherGroupEdits on List<LauncherGroup> {
     for (final g in this)
       g.contains(tileId) ? g.copyWith(tiles: [for (final t in g.tiles) t.id == tileId ? t.withImage(image) : t]) : g,
   ];
+
+  List<LauncherGroup> setLabel(String tileId, String label) => [
+    for (final g in this)
+      g.contains(tileId) ? g.copyWith(tiles: [for (final t in g.tiles) t.id == tileId ? t.withLabel(label) : t]) : g,
+  ];
 }
 
 /// Where a new favourite goes: Home System's own parts right after the

@@ -29,6 +29,7 @@ import 'launcher_background.dart';
 import 'launcher_move_mode.dart';
 import 'launcher_navigation.dart';
 import 'launcher_providers.dart';
+import 'tv_inputs.dart' show openTvInputTile, renameTvInputTile;
 
 /// Home System's launcher: a background picture, the clock, the favourites
 /// row - Radio, the user's apps (Netflix, Disney+, ...) and "Alle Apps" -
@@ -501,6 +502,12 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
       await service.openSystemSettings();
       return;
     }
+    if (tile.isTvInput || tile.isTvInputs) {
+      // An input takes the screen and the speakers; the popup only asks.
+      if (tile.isTvInput) _pauseForApp();
+      await openTvInputTile(context, ref, tile);
+      return;
+    }
     if (tile.isApp) {
       // The other app gets the screen and the speakers.
       _pauseForApp();
@@ -545,6 +552,7 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
           if (group != null) _option(context, 'moveGroup', Icons.drive_file_move_outline, l.launcherMoveToGroup),
           if (group != null && groupable && !inFavorites)
             _option(context, 'favorite', Icons.star_border, l.miscAllAppsAddFavorite),
+          if (tile.isTvInput) _option(context, 'rename', Icons.edit_outlined, l.launcherRenameTile),
           if (tile.isApp && LauncherService.supported) _option(context, 'info', Icons.info_outline, l.miscAllAppsAppInfo),
           // TV comes back through "Alle Apps" - there is none on the PC.
           if (group == null && !tile.isRadio && (LauncherService.supported || !tile.isBuiltIn))
@@ -576,6 +584,8 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
       case 'favorite':
         await tiles.add(tile);
         if (mounted) _snack(l.miscAllAppsFavoriteAdded(tile.displayLabel));
+      case 'rename':
+        await renameTvInputTile(context, ref, tile);
       case 'info':
         await openAppInfo(context, ref, tile.package!, tile.displayLabel);
       case 'remove':
@@ -1703,6 +1713,8 @@ class TileArt extends ConsumerWidget {
     if (tile.isSystemSettings) {
       return _BrandArt(icon: Icons.settings_outlined, title: context.l10n.systemTileSettingsShort);
     }
+    if (tile.isTvInputs) return _BrandArt(icon: Icons.input, title: tile.displayLabel);
+    if (tile.isTvInput) return _BrandArt(icon: Icons.settings_input_hdmi_outlined, title: tile.displayLabel);
     final package = tile.package!;
     final pack = LauncherService.supported ? ref.watch(launcherSettingsProvider).iconPack : null;
     if (pack != null && tile.image != LauncherTile.originalImage) {

@@ -43,6 +43,29 @@ void main() {
       expect(decodeLauncherTiles('kaputt').single.isRadio, isTrue);
     });
 
+    test('TV inputs: own name kept, renamed, one tile per input', () {
+      const tiles = [
+        LauncherTile.radio(),
+        LauncherTile.tvInput(input: 'com.tcl.tvinput/.TvPassThroughService/HW17', label: 'Sat-Receiver'),
+        LauncherTile.tvInputs(),
+      ];
+      final decoded = decodeLauncherTiles(encodeLauncherTiles(tiles));
+      expect(decoded, tiles);
+      expect(decoded[1].id, 'input:com.tcl.tvinput/.TvPassThroughService/HW17');
+      expect(decoded[1].displayLabel, 'Sat-Receiver');
+      expect(decoded[1].isBuiltIn, isFalse);
+      final renamed = decoded[1].withLabel('Receiver').withImage('http://nas/sat.png');
+      expect(renamed.displayLabel, 'Receiver');
+      expect(renamed.input, decoded[1].input);
+      expect(renamed == decoded[1].withImage('http://nas/sat.png'), isFalse);
+      // No input id: dropped; a duplicate input: once.
+      final junk = decodeLauncherTiles(
+        '[{"type":"input","label":"X"},{"type":"input","input":"a/b","label":"A"},{"type":"input","input":"a/b","label":"B"}]',
+      );
+      expect(junk.map((t) => t.id), ['radio', 'input:a/b']);
+      expect(junk[1].displayLabel, 'A');
+    });
+
     test('original picture is not a URL', () {
       const tile = LauncherTile.app(package: 'a.b', label: 'A', image: LauncherTile.originalImage);
       expect(tile.imageUrl, isNull);

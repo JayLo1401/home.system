@@ -16,7 +16,7 @@ enum LauncherBackgroundSource { builtin, photos, server }
 
 /// One tile in the launcher's row.
 class LauncherTile {
-  const LauncherTile._(this.type, {this.package, this.label, this.image});
+  const LauncherTile._(this.type, {this.package, this.label, this.image, this.input});
 
   const LauncherTile.radio({String? image}) : this._(radioType, image: image);
   const LauncherTile.tv({String? image}) : this._(tvType, image: image);
@@ -29,6 +29,13 @@ class LauncherTile {
   const LauncherTile.app({required String package, required String label, String? image})
       : this._(appType, package: package, label: label, image: image);
 
+  /// One of the TV set's inputs (HDMI 3 ...) under the name the user gave it.
+  const LauncherTile.tvInput({required String input, required String label, String? image})
+      : this._(tvInputType, input: input, label: label, image: image);
+
+  /// The TV set's own input selection (its popup).
+  const LauncherTile.tvInputs({String? image}) : this._(tvInputsType, image: image);
+
   static const radioType = 'radio';
   static const tvType = 'tv';
   static const dashboardType = 'dashboard';
@@ -38,6 +45,8 @@ class LauncherTile {
   static const browserType = 'browser';
   static const settingsType = 'settings';
   static const appType = 'app';
+  static const tvInputType = 'input';
+  static const tvInputsType = 'inputs';
 
   /// [image] values besides a URL: the app's own banner/icon even with an
   /// icon pack set. Null = automatic (icon pack if it has one, else the
@@ -47,6 +56,9 @@ class LauncherTile {
   final String type;
   final String? package;
   final String? label;
+
+  /// A [tvInputType] tile's input: Android's TvInputInfo id.
+  final String? input;
 
   /// The tile's own picture: null (automatic), [originalImage], or an image
   /// URL (http/https) - e.g. a nicer logo on the user's own server.
@@ -61,6 +73,8 @@ class LauncherTile {
   bool get isBrowser => type == browserType;
   bool get isApp => type == appType;
   bool get isSystemSettings => type == settingsType;
+  bool get isTvInput => type == tvInputType;
+  bool get isTvInputs => type == tvInputsType;
 
   /// A built-in part of Home System (Radio, TV, Haussteuerung, Bilder) -
   /// can be moved, but not removed.
@@ -69,7 +83,7 @@ class LauncherTile {
   String? get imageUrl => image != null && image!.startsWith('http') ? image : null;
 
   /// Unique within the row.
-  String get id => isApp ? 'app:$package' : type;
+  String get id => isApp ? 'app:$package' : (isTvInput ? 'input:$input' : type);
 
   String get displayLabel => switch (type) {
         radioType => 'Radio',
@@ -80,16 +94,24 @@ class LauncherTile {
         musicType => l10n.musicTitle,
         browserType => l10n.browserTitle,
         settingsType => l10n.systemTileSettings,
+        tvInputsType => l10n.tvInputsTile,
+        tvInputType => label ?? input ?? '',
         _ => label ?? package ?? '',
       };
 
-  LauncherTile withImage(String? image) => LauncherTile._(type, package: package, label: label, image: image);
+  LauncherTile withImage(String? image) =>
+      LauncherTile._(type, package: package, label: label, image: image, input: input);
+
+  /// A TV input under another name.
+  LauncherTile withLabel(String label) =>
+      LauncherTile._(type, package: package, label: label, image: image, input: input);
 
   Map<String, Object?> toJson() => {
         'type': type,
         if (package != null) 'package': package,
         if (label != null) 'label': label,
         if (image != null) 'image': image,
+        if (input != null) 'input': input,
       };
 
   static LauncherTile? fromJson(Object? json) {
@@ -112,6 +134,13 @@ class LauncherTile {
         return LauncherTile.browser(image: image);
       case settingsType:
         return LauncherTile.systemSettings(image: image);
+      case tvInputsType:
+        return LauncherTile.tvInputs(image: image);
+      case tvInputType:
+        final input = json['input'];
+        if (input is! String || input.isEmpty) return null;
+        final label = json['label'];
+        return LauncherTile.tvInput(input: input, label: label is String && label.isNotEmpty ? label : input, image: image);
       case appType:
         final package = json['package'];
         if (package is! String || package.isEmpty) return null;
@@ -122,7 +151,8 @@ class LauncherTile {
   }
 
   @override
-  bool operator ==(Object other) => other is LauncherTile && other.id == id && other.image == image;
+  bool operator ==(Object other) =>
+      other is LauncherTile && other.id == id && other.image == image && (!isTvInput || other.label == label);
 
   @override
   int get hashCode => Object.hash(id, image);

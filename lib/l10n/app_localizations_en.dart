@@ -1463,6 +1463,43 @@ class AppLocalizationsEn extends AppLocalizations {
       '◀ ▶ move · OK: drop here · Back: cancel · Hold OK: done';
 
   @override
+  String get tvInputsTile => 'Inputs';
+
+  @override
+  String get tvInputsButton => 'TV inputs';
+
+  @override
+  String get tvInputsTitle => 'The TV\'s inputs';
+
+  @override
+  String get tvInputsHelp =>
+      'OK: add to Home\'s favorites (with your own name) or remove again. Rename later in the tile\'s options.';
+
+  @override
+  String get tvInputsPicker => 'The TV\'s input selection';
+
+  @override
+  String tvInputsNotConnected(String input) {
+    return '$input (nothing connected)';
+  }
+
+  @override
+  String tvInputsFavoriteAs(String input, String name) {
+    return '$input – favorite “$name”';
+  }
+
+  @override
+  String get tvInputsNameTitle => 'Tile name';
+
+  @override
+  String tvInputsOpenFailed(String input) {
+    return '“$input” can\'t be opened';
+  }
+
+  @override
+  String get launcherRenameTile => 'Rename';
+
+  @override
   String get miscApply => 'Apply';
 
   @override

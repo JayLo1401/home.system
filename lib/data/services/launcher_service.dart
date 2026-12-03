@@ -18,6 +18,24 @@ class InstalledApp {
   final bool tv;
 }
 
+/// One of the TV set's inputs (HDMI 1, AV ...), see LauncherPlugin.tvInputs.
+class TvInput {
+  const TvInput({required this.id, required this.label, required this.kind, required this.connected});
+
+  /// Android's TvInputInfo id, e.g. com.tcl.tvinput/.TvPassThroughService/HW17.
+  final String id;
+
+  /// The TV's name for it (its own custom name if the user set one there).
+  final String label;
+
+  /// 'hdmi', 'composite', 'component', 'scart', 'vga', 'svideo', 'dvi',
+  /// 'displayport' or 'other'.
+  final String kind;
+
+  /// A device is plugged in (and on, or in standby).
+  final bool connected;
+}
+
 /// An app's picture for its tile: the 16:9 TV banner, or its icon.
 class AppImage {
   const AppImage(this.bytes, {required this.banner});
@@ -164,6 +182,30 @@ class LauncherService {
   }
 
   Future<bool> openSystemSettings() async => await _invoke<bool>('openSystemSettings') ?? false;
+
+  /// The TV set's inputs (HDMI, AV ...) - empty on boxes and sticks.
+  Future<List<TvInput>> listTvInputs() async {
+    final list = await _invoke<List<Object?>>('tvInputs') ?? const [];
+    return [
+      for (final e in list.whereType<Map<Object?, Object?>>())
+        if (e['id'] case final String id)
+          TvInput(
+            id: id,
+            label: e['label'] as String? ?? id,
+            kind: e['kind'] as String? ?? 'other',
+            connected: e['connected'] == true,
+          ),
+    ];
+  }
+
+  /// Whether the TV has its own input selection to open ([openTvInputPicker]).
+  Future<bool> hasTvInputPicker() async => await _invoke<bool>('hasTvInputPicker') ?? false;
+
+  /// The TV shows input [id] (its own TV app takes over the screen).
+  Future<bool> openTvInput(String id) async => await _invoke<bool>('openTvInput', {'id': id}) ?? false;
+
+  /// The TV's own input popup.
+  Future<bool> openTvInputPicker() async => await _invoke<bool>('openTvInputPicker') ?? false;
 
   /// The system's page for [package]: force stop, uninstall, storage.
   Future<bool> openAppInfo(String package) async => await _invoke<bool>('openAppInfo', {'package': package}) ?? false;

@@ -228,6 +228,12 @@ class LauncherTilesNotifier extends Notifier<List<LauncherTile>> {
     if (!contains(id)) return;
     await _save([for (final t in state) t.id == id ? t.withImage(image) : t]);
   }
+
+  /// A TV input's tile under another name.
+  Future<void> setLabel(String id, String label) async {
+    if (!contains(id)) return;
+    await _save([for (final t in state) t.id == id ? t.withLabel(label) : t]);
+  }
 }
 
 final launcherTilesProvider = NotifierProvider<LauncherTilesNotifier, List<LauncherTile>>(LauncherTilesNotifier.new);
@@ -293,6 +299,13 @@ class LauncherGroupsNotifier extends Notifier<List<LauncherGroup>> {
     await _ready.catchError((_) {});
     if (!state.any((g) => g.contains(tileId))) return;
     await _save(state.setImage(tileId, image));
+  }
+
+  /// A TV input's name in every group it's in.
+  Future<void> setLabel(String tileId, String label) async {
+    await _ready.catchError((_) {});
+    if (!state.any((g) => g.contains(tileId))) return;
+    await _save(state.setLabel(tileId, label));
   }
 }
 

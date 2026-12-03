@@ -764,6 +764,40 @@
   "launcherMoveTiles": "Kacheln verschieben",
   "launcherMoveModeHint": "Verschiebemodus: OK nehmen/ablegen · ◀ ▶ verschieben · OK lang: fertig",
   "launcherMoveModeLiftedHint": "◀ ▶ verschieben · OK: hier ablegen · Zurück: abbrechen · OK lang: fertig",
+  "tvInputsTile": "Eingänge",
+  "tvInputsButton": "TV-Eingänge",
+  "tvInputsTitle": "Eingänge des Fernsehers",
+  "tvInputsHelp": "OK: als Favorit auf Home (mit eigenem Namen) bzw. wieder entfernen. Umbenennen später über die Optionen der Kachel.",
+  "tvInputsPicker": "Eingangsauswahl des Fernsehers",
+  "tvInputsNotConnected": "{input} (nichts angeschlossen)",
+  "@tvInputsNotConnected": {
+    "placeholders": {
+      "input": {
+        "type": "String"
+      }
+    }
+  },
+  "tvInputsFavoriteAs": "{input} – Favorit „{name}“",
+  "@tvInputsFavoriteAs": {
+    "placeholders": {
+      "input": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tvInputsNameTitle": "Name der Kachel",
+  "tvInputsOpenFailed": "„{input}“ lässt sich nicht öffnen",
+  "@tvInputsOpenFailed": {
+    "placeholders": {
+      "input": {
+        "type": "String"
+      }
+    }
+  },
+  "launcherRenameTile": "Umbenennen",
   "miscApply": "Übernehmen",
   "miscLocationTitle": "Standort einrichten",
   "miscLocationIntro": "Gemeinsamer Standort für Wetterprognose, Wetterradar und Sonne & Mond.",

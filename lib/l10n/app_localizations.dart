@@ -2588,6 +2588,66 @@ abstract class AppLocalizations {
   /// **'◀ ▶ verschieben · OK: hier ablegen · Zurück: abbrechen · OK lang: fertig'**
   String get launcherMoveModeLiftedHint;
 
+  /// No description provided for @tvInputsTile.
+  ///
+  /// In de, this message translates to:
+  /// **'Eingänge'**
+  String get tvInputsTile;
+
+  /// No description provided for @tvInputsButton.
+  ///
+  /// In de, this message translates to:
+  /// **'TV-Eingänge'**
+  String get tvInputsButton;
+
+  /// No description provided for @tvInputsTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Eingänge des Fernsehers'**
+  String get tvInputsTitle;
+
+  /// No description provided for @tvInputsHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'OK: als Favorit auf Home (mit eigenem Namen) bzw. wieder entfernen. Umbenennen später über die Optionen der Kachel.'**
+  String get tvInputsHelp;
+
+  /// No description provided for @tvInputsPicker.
+  ///
+  /// In de, this message translates to:
+  /// **'Eingangsauswahl des Fernsehers'**
+  String get tvInputsPicker;
+
+  /// No description provided for @tvInputsNotConnected.
+  ///
+  /// In de, this message translates to:
+  /// **'{input} (nichts angeschlossen)'**
+  String tvInputsNotConnected(String input);
+
+  /// No description provided for @tvInputsFavoriteAs.
+  ///
+  /// In de, this message translates to:
+  /// **'{input} – Favorit „{name}“'**
+  String tvInputsFavoriteAs(String input, String name);
+
+  /// No description provided for @tvInputsNameTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Name der Kachel'**
+  String get tvInputsNameTitle;
+
+  /// No description provided for @tvInputsOpenFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'„{input}“ lässt sich nicht öffnen'**
+  String tvInputsOpenFailed(String input);
+
+  /// No description provided for @launcherRenameTile.
+  ///
+  /// In de, this message translates to:
+  /// **'Umbenennen'**
+  String get launcherRenameTile;
+
   /// No description provided for @miscApply.
   ///
   /// In de, this message translates to:

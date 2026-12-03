@@ -25,5 +25,18 @@
   "launcherMoveTile": "Move",
   "launcherMoveTiles": "Move tiles",
   "launcherMoveModeHint": "Move mode: OK pick up/drop · ◀ ▶ move · Hold OK: done",
-  "launcherMoveModeLiftedHint": "◀ ▶ move · OK: drop here · Back: cancel · Hold OK: done"
+  "launcherMoveModeLiftedHint": "◀ ▶ move · OK: drop here · Back: cancel · Hold OK: done",
+  "tvInputsTile": "Inputs",
+  "tvInputsButton": "TV inputs",
+  "tvInputsTitle": "The TV's inputs",
+  "tvInputsHelp": "OK: add to Home's favorites (with your own name) or remove again. Rename later in the tile's options.",
+  "tvInputsPicker": "The TV's input selection",
+  "tvInputsNotConnected": "{input} (nothing connected)",
+  "@tvInputsNotConnected": {"placeholders": {"input": {"type": "String"}}},
+  "tvInputsFavoriteAs": "{input} – favorite “{name}”",
+  "@tvInputsFavoriteAs": {"placeholders": {"input": {"type": "String"}, "name": {"type": "String"}}},
+  "tvInputsNameTitle": "Tile name",
+  "tvInputsOpenFailed": "“{input}” can't be opened",
+  "@tvInputsOpenFailed": {"placeholders": {"input": {"type": "String"}}},
+  "launcherRenameTile": "Rename"
 }

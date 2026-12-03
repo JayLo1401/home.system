@@ -75,6 +75,14 @@ class LauncherPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 result.success(launchApp(pkg))
             }
             "openSystemSettings" -> result.success(openDeviceSettings(Intent(Settings.ACTION_SETTINGS)))
+            // The TV set's inputs (TvInputs.kt).
+            "tvInputs" -> background(result) { TvInputs.list(appContext) }
+            "hasTvInputPicker" -> result.success(TvInputs.hasPicker(appContext))
+            "openTvInput" -> {
+                val id = call.argument<String>("id") ?: return result.error("ARGS", "id missing", null)
+                result.success(TvInputs.open(appContext, id))
+            }
+            "openTvInputPicker" -> result.success(TvInputs.openPicker(appContext))
             "openAppInfo" -> {
                 val pkg = call.argument<String>("package") ?: return result.error("ARGS", "package missing", null)
                 // Its own settings page - also on Fire TV not part of the

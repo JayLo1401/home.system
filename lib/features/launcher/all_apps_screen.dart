@@ -12,6 +12,7 @@ import '../../data/services/launcher_service.dart';
 import '../../l10n/l10n.dart';
 import 'launcher_providers.dart';
 import 'launcher_screen.dart' show TileArt, chooseGroupFor, launcherMenuOption, openAppInfo;
+import 'tv_inputs.dart';
 
 /// Every installed app, searchable: OK opens it, ☰ (menu) or holding OK
 /// gives its options - favourite on/off, into a group of Home, app info
@@ -158,6 +159,15 @@ class _AllAppsScreenState extends ConsumerState<AllAppsScreen> with WidgetsBindi
                     label: Text(l.miscAllAppsClearSearch),
                   ),
                 const Spacer(),
+                // The TV set's inputs as tiles: only a TV that has some.
+                if (ref.watch(tvInputsProvider).value?.any ?? false) ...[
+                  TextButton.icon(
+                    onPressed: () => showTvInputsDialog(context, ref),
+                    icon: const Icon(Icons.input),
+                    label: Text(l.tvInputsButton),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 // The device's settings as a tile: Android only.
                 if (LauncherService.supported)
                   TextButton.icon(

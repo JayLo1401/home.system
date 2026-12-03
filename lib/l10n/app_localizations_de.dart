@@ -1463,6 +1463,43 @@ class AppLocalizationsDe extends AppLocalizations {
       '◀ ▶ verschieben · OK: hier ablegen · Zurück: abbrechen · OK lang: fertig';
 
   @override
+  String get tvInputsTile => 'Eingänge';
+
+  @override
+  String get tvInputsButton => 'TV-Eingänge';
+
+  @override
+  String get tvInputsTitle => 'Eingänge des Fernsehers';
+
+  @override
+  String get tvInputsHelp =>
+      'OK: als Favorit auf Home (mit eigenem Namen) bzw. wieder entfernen. Umbenennen später über die Optionen der Kachel.';
+
+  @override
+  String get tvInputsPicker => 'Eingangsauswahl des Fernsehers';
+
+  @override
+  String tvInputsNotConnected(String input) {
+    return '$input (nichts angeschlossen)';
+  }
+
+  @override
+  String tvInputsFavoriteAs(String input, String name) {
+    return '$input – Favorit „$name“';
+  }
+
+  @override
+  String get tvInputsNameTitle => 'Name der Kachel';
+
+  @override
+  String tvInputsOpenFailed(String input) {
+    return '„$input“ lässt sich nicht öffnen';
+  }
+
+  @override
+  String get launcherRenameTile => 'Umbenennen';
+
+  @override
   String get miscApply => 'Übernehmen';
 
   @override
