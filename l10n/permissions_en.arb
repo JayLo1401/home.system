@@ -23,7 +23,7 @@
   "permissionsDenied": "Not allowed - the feature stays off. You can change this here at any time.",
   "permissionsMusicOn": "“Follows the music” is switched on now.",
   "permissionsHomeKeyTitle": "Home key",
-  "permissionsHomeKeyWhy": "To make the remote's Home key open Home System, Home System becomes the default launcher - or, where that isn't possible (e.g. Fire TV, Google TV), the service “Home System: Home-Taste” is switched on, an accessibility service. The service only sees which app is in front - no screen content, no input, no passwords.",
+  "permissionsHomeKeyWhy": "To make the remote's Home key open Home System, Home System becomes the default launcher - or, where that isn't possible (e.g. Fire TV, Google TV), the service “Home System: Home-Taste” is switched on, an accessibility service. The service only sees which app is in front and the Home key - no screen content, no input, no passwords.",
   "permissionsHomeKeyWhyDashboard": "For the home control the same service also switches the display off and swipes away a lock screen without PIN when the display comes back on.",
   "permissionsCameraTitle": "Camera",
   "permissionsCameraWhy": "For the home control (“switch the display on and off by camera”): the camera only detects whether something moves in front of the device. No pictures are stored or sent anywhere.",

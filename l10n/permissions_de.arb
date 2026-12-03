@@ -23,7 +23,7 @@
   "permissionsDenied": "Nicht erlaubt - die Funktion bleibt aus. Das lässt sich jederzeit hier nachholen.",
   "permissionsMusicOn": "„Folgt der Musik“ ist jetzt eingeschaltet.",
   "permissionsHomeKeyTitle": "Home-Taste",
-  "permissionsHomeKeyWhy": "Damit die Home-Taste der Fernbedienung Home System öffnet, wird Home System Standard-Launcher - oder, wo das nicht geht (z. B. Fire TV, Google TV), wird der Dienst „Home System: Home-Taste“ eingeschaltet, eine Bedienungshilfe. Der Dienst sieht nur, welche App gerade vorne ist - keine Bildschirminhalte, keine Eingaben, keine Passwörter.",
+  "permissionsHomeKeyWhy": "Damit die Home-Taste der Fernbedienung Home System öffnet, wird Home System Standard-Launcher - oder, wo das nicht geht (z. B. Fire TV, Google TV), wird der Dienst „Home System: Home-Taste“ eingeschaltet, eine Bedienungshilfe. Der Dienst sieht nur, welche App gerade vorne ist, und die Home-Taste - keine Bildschirminhalte, keine Eingaben, keine Passwörter.",
   "permissionsHomeKeyWhyDashboard": "Für die Haussteuerung schaltet derselbe Dienst außerdem das Display aus und wischt einen Sperrbildschirm ohne PIN weg, wenn das Display wieder angeht.",
   "permissionsCameraTitle": "Kamera",
   "permissionsCameraWhy": "Für die Haussteuerung („Display per Kamera ein- und ausschalten“): Die Kamera erkennt nur, ob sich vor dem Gerät etwas bewegt. Es werden keine Bilder gespeichert oder verschickt.",

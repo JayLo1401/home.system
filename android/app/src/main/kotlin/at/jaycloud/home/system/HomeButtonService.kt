@@ -23,8 +23,8 @@ import android.view.accessibility.AccessibilityEvent
  * the front - by the Home key, leaving an app, or at boot - and starts Home
  * Media's launcher over it (MainActivity.EXTRA_SHOW_LAUNCHER).
  *
- * It only looks at which app is in front - no window content - and, on Fire
- * TV, at the Home key (see [onKeyEvent]); all other keys pass untouched.
+ * It only looks at which app is in front - no window content - and at the
+ * Home key (see [onKeyEvent]); all other keys pass untouched.
  * "Home-Taste öffnet Home System" in the settings switches the redirect off.
  *
  * Switched on in the system's accessibility settings, over adb, or by the app
@@ -46,8 +46,9 @@ class HomeButtonService : AccessibilityService() {
      * A real Home press on the TCL Google TV starts its home screen a second time, a moment after
      * Home System came to the front (as the key comes up - adb's keys don't show it). That second
      * start falls into the redirect's debounce and the home screen stayed. So shortly after each
-     * redirect: if the home screen is in front and Home System isn't, once more. Not on Fire TV:
-     * the Home key is caught there, and a second start could restart its 5 s delay.
+     * redirect: if the home screen is in front and Home System isn't, once more. Since the Home key
+     * is caught (onKeyEvent) this is only the safety net. Not on Fire TV: a second start could
+     * restart its 5 s delay there.
      */
     private var rechecksLeft = 0
     private val recheckHome = object : Runnable {
@@ -64,7 +65,7 @@ class HomeButtonService : AccessibilityService() {
     }
 
     private fun recheckSoon() {
-        if (FILTER_HOME_KEY) return
+        if (IS_FIRE_TV) return
         handler.removeCallbacks(recheckHome)
         rechecksLeft = 2
         handler.postDelayed(recheckHome, 500)
@@ -111,15 +112,13 @@ class HomeButtonService : AccessibilityService() {
         }
         homePackages = findHomePackages()
         homeActivities = findHomeActivities()
-        if (FILTER_HOME_KEY) {
-            serviceInfo = serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS }
-        }
+        serviceInfo = serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS }
         // Wanted - and as of this version (see ensureRunning).
         prefs(this).edit()
             .putBoolean(KEY_WANTED, true)
             .putLong(KEY_CONFIRMED_VERSION, installTime(this))
             .apply()
-        Log.i(TAG, "connected, home screens: $homePackages, home key filter: $FILTER_HOME_KEY")
+        Log.i(TAG, "connected, home screens: $homePackages")
         relaunchIfPending()
     }
 
@@ -140,12 +139,13 @@ class HomeButtonService : AccessibilityService() {
     }
 
     /**
-     * Fire TV only (see [FILTER_HOME_KEY]): the Home key itself. Once the
-     * system has seen Home it blocks other apps from coming to the front for
-     * 5 seconds - Amazon's home screen would show that long before Home System
-     * appears. Caught here, before the system sees it, Home System opens right
-     * away. A long press opens Amazon's quick menu as usual. Every other key
-     * is passed on untouched.
+     * The Home key itself, caught before the system sees it: the device's own
+     * home screen doesn't start at all and Home System opens right away.
+     * Otherwise Google TV's home screen flashed up for a moment before Home
+     * System came over it, and Fire TV, once it has seen Home, even holds
+     * other apps back for 5 seconds. A long press opens what it opens on the
+     * device (see [onHomeLongPress]). Every other key is passed on untouched.
+     * (adb's injected keys don't come through here - only the real remote's.)
      */
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode != KeyEvent.KEYCODE_HOME || !redirectEnabled(this)) return false
@@ -173,16 +173,27 @@ class HomeButtonService : AccessibilityService() {
         return true
     }
 
-    /** Amazon's quick menu (what a long Home press opens on Fire TV). */
+    /**
+     * What a long Home press opens on the device: Amazon's quick menu on Fire
+     * TV, the side panel (dashboard: inputs, settings, profiles) on Google TV
+     * - Android TV's system UI opens it for the notifications action. Failing
+     * both, the device's home screen.
+     */
     private fun onHomeLongPress() {
-        Log.i(TAG, "home key long press -> quick menu")
         try {
-            startActivity(Intent(ACTION_FIRE_TV_QUICK_MENU).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            if (IS_FIRE_TV) {
+                Log.i(TAG, "home key long press -> quick menu")
+                startActivity(Intent(ACTION_FIRE_TV_QUICK_MENU).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            }
+            Log.i(TAG, "home key long press -> side panel")
+            if (performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)) return
         } catch (e: Exception) {
-            Log.w(TAG, "no quick menu - device home screen instead", e)
-            lastRedirectAt = SystemClock.elapsedRealtime() + 3000 // let it stay
-            performGlobalAction(GLOBAL_ACTION_HOME)
+            Log.w(TAG, "no quick menu / side panel", e)
         }
+        Log.i(TAG, "home key long press -> device home screen")
+        lastRedirectAt = SystemClock.elapsedRealtime() + 3000 // let it stay
+        performGlobalAction(GLOBAL_ACTION_HOME)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -309,8 +320,8 @@ class HomeButtonService : AccessibilityService() {
         var instance: HomeButtonService? = null
             private set
 
-        /** Only Fire TV holds other apps back for 5 s after Home (see onKeyEvent). */
-        private val FILTER_HOME_KEY = Build.MANUFACTURER.equals("Amazon", ignoreCase = true)
+        /** Fire TV: Amazon's quick menu on a long Home press, no second redirect (see recheckHome). */
+        private val IS_FIRE_TV = Build.MANUFACTURER.equals("Amazon", ignoreCase = true)
         private const val ACTION_FIRE_TV_QUICK_MENU = "com.amazon.device.settings.action.SHOW_HUD"
 
         /**

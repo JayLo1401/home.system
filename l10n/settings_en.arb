@@ -159,7 +159,7 @@
   "settingsHomeKeyServiceFallback": "If the device doesn't allow another launcher (e.g. Google TV), the service below helps - as on the Fire TV.",
   "settingsHomeKeyServiceOn": "The service \"Home System: Home key\" is on.",
   "settingsHomeKeyServiceOff": "The service \"Home System: Home key\" is off.",
-  "settingsHomeKeyServiceFireTv": "On the Home button the Fire TV always shows the Amazon home screen. The service (an accessibility service) then brings Home System to the front right away. It only sees which app is in front - no content, no keys and no input.",
+  "settingsHomeKeyServiceFireTv": "On the Home button the Fire TV always shows the Amazon home screen. The service (an accessibility service) then brings Home System to the front right away. It only sees which app is in front and the Home key - no content, no other keys and no input.",
   "settingsHomeKeyServiceOther": "The service (an accessibility service) brings Home System to the front as soon as the device's home screen appears. It only sees which app is in front.",
   "settingsHomeKeyEnable": "Switch the service on",
   "settingsHomeKeyOpenA11y": "Open accessibility settings",

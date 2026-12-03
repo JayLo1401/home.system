@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- HomeButtonService: only window changes (which app is in front) - no
-     window content, nothing typed. canRequestFilterKeyEvents: on Fire TV it
+     window content, nothing typed. canRequestFilterKeyEvents: it
      catches the Home key itself (every other key passes untouched), see
      HomeButtonService.onKeyEvent. canPerformGestures: the Haussteuerung swipes a
      lock screen without PIN away when the display comes back (swipeAwayLockScreen). -->

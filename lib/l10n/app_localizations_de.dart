@@ -2798,7 +2798,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get permissionsHomeKeyWhy =>
-      'Damit die Home-Taste der Fernbedienung Home System öffnet, wird Home System Standard-Launcher - oder, wo das nicht geht (z. B. Fire TV, Google TV), wird der Dienst „Home System: Home-Taste“ eingeschaltet, eine Bedienungshilfe. Der Dienst sieht nur, welche App gerade vorne ist - keine Bildschirminhalte, keine Eingaben, keine Passwörter.';
+      'Damit die Home-Taste der Fernbedienung Home System öffnet, wird Home System Standard-Launcher - oder, wo das nicht geht (z. B. Fire TV, Google TV), wird der Dienst „Home System: Home-Taste“ eingeschaltet, eine Bedienungshilfe. Der Dienst sieht nur, welche App gerade vorne ist, und die Home-Taste - keine Bildschirminhalte, keine Eingaben, keine Passwörter.';
 
   @override
   String get permissionsHomeKeyWhyDashboard =>
@@ -5602,7 +5602,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsHomeKeyServiceFireTv =>
-      'Der Fire TV zeigt mit der Home-Taste immer den Amazon-Startbildschirm. Der Dienst (eine Bedienungshilfe) holt Home System dann sofort nach vorne. Er sieht nur, welche App im Vordergrund ist - keine Inhalte, keine Tasten und keine Eingaben.';
+      'Der Fire TV zeigt mit der Home-Taste immer den Amazon-Startbildschirm. Der Dienst (eine Bedienungshilfe) holt Home System dann sofort nach vorne. Er sieht nur, welche App im Vordergrund ist, und die Home-Taste - keine Inhalte, keine anderen Tasten und keine Eingaben.';
 
   @override
   String get settingsHomeKeyServiceOther =>

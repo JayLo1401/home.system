@@ -2792,7 +2792,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get permissionsHomeKeyWhy =>
-      'To make the remote\'s Home key open Home System, Home System becomes the default launcher - or, where that isn\'t possible (e.g. Fire TV, Google TV), the service “Home System: Home-Taste” is switched on, an accessibility service. The service only sees which app is in front - no screen content, no input, no passwords.';
+      'To make the remote\'s Home key open Home System, Home System becomes the default launcher - or, where that isn\'t possible (e.g. Fire TV, Google TV), the service “Home System: Home-Taste” is switched on, an accessibility service. The service only sees which app is in front and the Home key - no screen content, no input, no passwords.';
 
   @override
   String get permissionsHomeKeyWhyDashboard =>
@@ -5605,7 +5605,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsHomeKeyServiceFireTv =>
-      'On the Home button the Fire TV always shows the Amazon home screen. The service (an accessibility service) then brings Home System to the front right away. It only sees which app is in front - no content, no keys and no input.';
+      'On the Home button the Fire TV always shows the Amazon home screen. The service (an accessibility service) then brings Home System to the front right away. It only sees which app is in front and the Home key - no content, no other keys and no input.';
 
   @override
   String get settingsHomeKeyServiceOther =>
