@@ -105,14 +105,20 @@ abstract class TvPlayer {
   static int get androidSdk => _androidSdk;
 
   /// Called once on start (main): what [TvPlayer] needs to know about the
-  /// device before the first channel.
+  /// device before the first channel. Asked the video plugin, which every
+  /// Flutter engine has: at power-on Android starts the app's media service
+  /// (audio_service) first, and its engine runs main() before the activity
+  /// adds the app's own plugins - asked there, the answer was missing and TV
+  /// played without tunneling (judder, picture behind the sound) until the
+  /// app restarted.
   static Future<void> prepare() async {
     if (kIsWeb || !Platform.isAndroid) return;
     try {
-      _androidSdk = await const MethodChannel('home_system/launcher').invokeMethod<int>('sdkInt') ?? 0;
+      _androidSdk = await const MethodChannel('home_system/video_underlay').invokeMethod<int>('sdkInt') ?? 0;
     } catch (e) {
       debugPrint('TvPlayer.prepare: $e');
     }
+    debugPrint('TvPlayer.prepare: Android API $_androidSdk');
   }
 
   /// [format]: how the stream is packaged, if the address doesn't say

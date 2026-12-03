@@ -17,7 +17,8 @@ import io.flutter.plugin.common.MethodChannel
  * a TV picture crawled on a TCL TV. Tunneled playback still reaches the TV's video pipeline.
  *
  * "show" {playerId, left, top, width, height} (FlutterView pixels) - places the view there and
- * attaches the player; "hide" {playerId} - detaches it (only if it is the one shown).
+ * attaches the player; "hide" {playerId} - detaches it (only if it is the one shown); "sdkInt" -
+ * Android's API level.
  * Never throws to Dart: a failure answers false and the picture just stays away.
  */
 internal class VideoUnderlay(private val players: (Long) -> VideoPlayer?) :
@@ -51,6 +52,12 @@ internal class VideoUnderlay(private val players: (Long) -> VideoPlayer?) :
           if (attached == id) detach()
           result.success(null)
         }
+        // Android's API level - the app's TV and films pick their picture path by it. Here
+        // because this plugin is on every Flutter engine: at power-on Android starts the app's
+        // media service first, whose engine runs the app before the activity adds the app's
+        // own plugins (home_system/launcher) - the question went unanswered, and TV played
+        // without tunneling until the app restarted.
+        "sdkInt" -> result.success(android.os.Build.VERSION.SDK_INT)
         else -> result.notImplemented()
       }
     } catch (e: Exception) {

@@ -160,7 +160,14 @@ internal abstract class ExoPlayerEventListener(
     events.onIsPlayingStateUpdate(isPlaying)
   }
 
+  @OptIn(UnstableApi::class)
   override fun onTracksChanged(tracks: Tracks) {
+    // Home Media: whether this channel plays tunneled (see PlatformViewVideoPlayer) - in logcat.
+    try {
+      if (!tracks.isEmpty) Log.i("VideoPlayer", "tracks selected, tunneling ${exoPlayer.isTunnelingEnabled}")
+    } catch (e: Throwable) {
+      Log.w("VideoPlayer", "tunneling state", e)
+    }
     // Find the currently selected audio track and notify
     val selectedAudioTrackId = findSelectedAudioTrackId(tracks)
     events.onAudioTrackChanged(selectedAudioTrackId)
