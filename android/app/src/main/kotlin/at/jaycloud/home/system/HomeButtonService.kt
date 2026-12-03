@@ -113,11 +113,8 @@ class HomeButtonService : AccessibilityService() {
         homePackages = findHomePackages()
         homeActivities = findHomeActivities()
         serviceInfo = serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS }
-        // Wanted - and as of this version (see ensureRunning).
-        prefs(this).edit()
-            .putBoolean(KEY_WANTED, true)
-            .putLong(KEY_CONFIRMED_VERSION, installTime(this))
-            .apply()
+        // Wanted (see ensureRunning) - until switched off in the settings (onUnbind).
+        prefs(this).edit().putBoolean(KEY_WANTED, true).apply()
         Log.i(TAG, "connected, home screens: $homePackages")
         relaunchIfPending()
     }
@@ -267,6 +264,24 @@ class HomeButtonService : AccessibilityService() {
         return sent
     }
 
+    /**
+     * Android lets go of the service. Switched off in the accessibility settings (no longer
+     * listed there): it stays off - ensureRunning leaves it be. Not when Home System switches
+     * it off and on itself (restart). A force stop or an update kills the process first, this
+     * isn't called then - and ensureRunning brings it back.
+     */
+    override fun onUnbind(intent: Intent?): Boolean {
+        try {
+            if (SystemClock.elapsedRealtime() > selfToggleUntil && !isEnabled(this)) {
+                prefs(this).edit().putBoolean(KEY_WANTED, false).apply()
+                Log.i(TAG, "switched off in the settings - stays off")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "onUnbind", e)
+        }
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
         try {
             unregisterReceiver(screenOn)
@@ -346,7 +361,10 @@ class HomeButtonService : AccessibilityService() {
         private const val PREFS = "home_media_launcher"
         private const val KEY_REDIRECT = "home_redirect"
         private const val KEY_WANTED = "service_wanted"
-        private const val KEY_CONFIRMED_VERSION = "service_confirmed_install"
+
+        /** Until then an unbind is Home System's own restart (see onUnbind). */
+        @Volatile
+        private var selfToggleUntil = 0L
 
         private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -372,12 +390,6 @@ class HomeButtonService : AccessibilityService() {
         fun setRedirectEnabled(context: Context, enabled: Boolean) =
             prefs(context).edit().putBoolean(KEY_REDIRECT, enabled).apply()
 
-        private fun installTime(context: Context): Long = try {
-            context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
-        } catch (e: Exception) {
-            0L
-        }
-
         fun canWriteSecureSettings(context: Context): Boolean =
             context.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) ==
                 PackageManager.PERMISSION_GRANTED
@@ -391,8 +403,7 @@ class HomeButtonService : AccessibilityService() {
             return try {
                 val resolver = context.contentResolver
                 val me = ComponentName(context, HomeButtonService::class.java).flattenToString()
-                val current = Settings.Secure.getString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-                val services = current.split(':').filter { it.isNotBlank() && !it.equals(me, ignoreCase = true) } + me
+                val services = otherServices(context) + me
                 Settings.Secure.putString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, services.joinToString(":"))
                 Settings.Secure.putInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
                 true
@@ -417,8 +428,8 @@ class HomeButtonService : AccessibilityService() {
             return try {
                 val resolver = context.contentResolver
                 val me = ComponentName(context, HomeButtonService::class.java).flattenToString()
-                val current = Settings.Secure.getString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-                val others = current.split(':').filter { it.isNotBlank() && !it.equals(me, ignoreCase = true) }
+                val others = otherServices(context)
+                selfToggleUntil = SystemClock.elapsedRealtime() + 5_000
                 Settings.Secure.putString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, others.joinToString(":"))
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                     try {
@@ -446,13 +457,14 @@ class HomeButtonService : AccessibilityService() {
         private var checksPosted = false
 
         /**
-         * Keeps the Home key working (each time the app opens or comes back):
-         * - after an update Android drops the service - switched back on when
-         *   it was on before and only the app's version changed since (not
-         *   when the user switched it off);
+         * Keeps the Home key working (each time the app's process starts - see
+         * StartupHook - and each time the app opens or comes back):
+         * - after an update or a force stop (by hand, or a TV's memory
+         *   cleaner) Android drops the service from the settings - switched
+         *   back on;
          * - after the app's process died Android leaves it switched on but
          *   doesn't run it - restarted.
-         * A service the user switched off (no longer in the settings) stays off.
+         * A service the user switched off in the settings stays off (onUnbind).
          */
         fun ensureRunning(context: Context) {
             val app = context.applicationContext
@@ -464,11 +476,13 @@ class HomeButtonService : AccessibilityService() {
                 main.postDelayed({
                     try {
                         if (isRunning() || !canWriteSecureSettings(app)) return@postDelayed
-                        val wanted = prefs(app).getBoolean(KEY_WANTED, false)
-                        when {
-                            needsRestore(app) -> Log.i(TAG, "bringing the service back after an update: ${bringBack(app)}")
-                            wanted && isEnabled(app) -> Log.i(TAG, "on but not running - restarting it: ${restart(app)}")
+                        if (!prefs(app).getBoolean(KEY_WANTED, false)) return@postDelayed
+                        val how = if (isEnabled(app)) {
+                            "on but not running - restarting it"
+                        } else {
+                            "dropped by Android (update or force stop) - switching it back on"
                         }
+                        Log.i(TAG, "$how: ${bringBack(app)}")
                     } catch (e: Exception) {
                         Log.w(TAG, "ensureRunning", e)
                     }
@@ -477,19 +491,18 @@ class HomeButtonService : AccessibilityService() {
             main.postDelayed({ checksPosted = false }, 41_000L)
         }
 
-        /** Wanted, but not connected since the app was last updated. */
-        private fun needsRestore(context: Context): Boolean {
-            val p = prefs(context)
-            return p.getBoolean(KEY_WANTED, false) && p.getLong(KEY_CONFIRMED_VERSION, 0L) != installTime(context)
-        }
+        private fun enabledServices(context: Context): List<String> =
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+                .orEmpty().split(':').filter { it.isNotBlank() }
 
-        fun isEnabled(context: Context): Boolean {
-            val me = ComponentName(context, HomeButtonService::class.java).flattenToString()
-            val enabled = Settings.Secure.getString(
-                context.contentResolver,
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-            ).orEmpty()
-            return enabled.split(':').any { it.equals(me, ignoreCase = true) }
-        }
+        /** This service's entry, in the long or the short form (".HomeButtonService"). */
+        private fun isMe(context: Context, entry: String): Boolean =
+            ComponentName.unflattenFromString(entry.trim()) == ComponentName(context, HomeButtonService::class.java)
+
+        /** The other accessibility services - never dropped when the setting is written. */
+        private fun otherServices(context: Context): List<String> =
+            enabledServices(context).filter { !isMe(context, it) }
+
+        fun isEnabled(context: Context): Boolean = enabledServices(context).any { isMe(context, it) }
     }
 }

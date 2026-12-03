@@ -140,6 +140,14 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Runs at every start of the app's process (also when only the media
+             service is started at power-on): keeps the Home key's service on
+             (StartupHook.kt). Holds no data. -->
+        <provider
+            android:name=".StartupHook"
+            android:authorities="${applicationId}.startup"
+            android:exported="false" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
