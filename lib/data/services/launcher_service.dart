@@ -183,6 +183,13 @@ class LauncherService {
 
   Future<bool> openSystemSettings() async => await _invoke<bool>('openSystemSettings') ?? false;
 
+  /// The system's sound for a step with the D-Pad ([direction]: up, down,
+  /// left, right) - Android only, and only with the device's "Systemtöne"
+  /// on. Fire and forget.
+  void playNavigationSound(String direction) {
+    unawaited(_invoke<void>('navigationSound', {'direction': direction}));
+  }
+
   /// The TV set's inputs (HDMI, AV ...) - empty on boxes and sticks.
   Future<List<TvInput>> listTvInputs() async {
     final list = await _invoke<List<Object?>>('tvInputs') ?? const [];

@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -75,6 +76,10 @@ class LauncherPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 result.success(launchApp(pkg))
             }
             "openSystemSettings" -> result.success(openDeviceSettings(Intent(Settings.ACTION_SETTINGS)))
+            "navigationSound" -> {
+                playNavigationSound(call.argument<String>("direction"))
+                result.success(null)
+            }
             // The TV set's inputs (TvInputs.kt).
             "tvInputs" -> background(result) { TvInputs.list(appContext) }
             "hasTvInputPicker" -> result.success(TvInputs.hasPicker(appContext))
@@ -147,6 +152,28 @@ class LauncherPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
      * A page of the device's settings - on Fire TV part of Amazon's home
      * screen, so [HomeButtonService] must not send it back to Home System.
      */
+    /**
+     * The system's sound for a step with the D-Pad, as Android TV's own
+     * screens play it - only if "Systemtöne" (touch sounds) are on in the
+     * device's settings, AudioService checks that itself.
+     */
+    private fun playNavigationSound(direction: String?) {
+        try {
+            val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            audio.playSoundEffect(
+                when (direction) {
+                    "up" -> AudioManager.FX_FOCUS_NAVIGATION_UP
+                    "down" -> AudioManager.FX_FOCUS_NAVIGATION_DOWN
+                    "left" -> AudioManager.FX_FOCUS_NAVIGATION_LEFT
+                    "right" -> AudioManager.FX_FOCUS_NAVIGATION_RIGHT
+                    else -> AudioManager.FX_KEY_CLICK
+                }
+            )
+        } catch (e: Exception) {
+            Log.w("LauncherPlugin", "navigation sound: $e")
+        }
+    }
+
     private fun openDeviceSettings(intent: Intent): Boolean {
         HomeButtonService.onDeviceSettingsOpened()
         return start(intent)

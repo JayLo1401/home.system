@@ -1,9 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../core/music_providers.dart';
 import '../../core/ok_long_press.dart';
@@ -36,6 +37,12 @@ import 'tv_inputs.dart' show openTvInputTile, renameTvInputTile;
 /// and under it the user's own groups of apps (if any), one row each.
 /// Opened over Radio (see launcher_navigation.dart), so the radio keeps
 /// playing while it's open.
+///
+/// The band shows one row at a time - the focused one at its top - and of
+/// the next row its name and the top of its tiles, fading out: Home stays
+/// calm, and it's plain there is more below. ▼ brings the next row up.
+/// Every step with the D-Pad plays the device's navigation sound (if its
+/// "Systemtöne" are on).
 ///
 /// Remote: ◀/▶ through a row, ▲/▼ between the rows (to the nearest tile),
 /// OK opens, ☰ (menu) or holding OK gives the tile's options (move,
@@ -79,6 +86,14 @@ class _TileSize {
 /// The rows' horizontal padding (left of the first tile).
 const _rowLeading = 6.0;
 
+/// Fixed heights, so where each row starts is known without measuring:
+/// the room above the focused row, the rows' names, and how much of the
+/// next row shows under the focused one (its name, then this much).
+const _bandTop = 12.0;
+const _favoritesHeader = 28.0;
+const _groupHeader = 30.0;
+const _nextRowPeek = 56.0;
+
 /// One row on Home: the favourites ([group] null, with "Alle Apps" at the
 /// end) or a group (with a placeholder while it's empty).
 class _RowInfo {
@@ -91,6 +106,9 @@ class _RowInfo {
   final bool appsTile;
 
   _TileSize get size => group == null ? _TileSize.favorite : _TileSize.group;
+
+  /// The row's height on Home: name and tiles.
+  double get extent => (group == null ? _favoritesHeader : _groupHeader) + size.rowHeight;
 
   /// The row's focusable items.
   int get count => group == null ? tiles.length + (appsTile ? 1 : 0) : (tiles.isEmpty ? 1 : tiles.length);
@@ -151,7 +169,13 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
   }
 
   /// Down from the top bar: the music bar if there is one, else the tiles.
-  void _focusBelowMenu() => _musicShown ? _musicFocus.requestFocus() : _focusCurrentTile();
+  void _focusBelowMenu() {
+    _navigationSound('down');
+    _musicShown ? _musicFocus.requestFocus() : _focusCurrentTile();
+  }
+
+  /// The device's sound for a step with the D-Pad.
+  void _navigationSound(String direction) => ref.read(launcherServiceProvider).playNavigationSound(direction);
 
   void _focusItem(_RowInfo row, int index) {
     final node = _focusFor(row.keyAt(index));
@@ -195,21 +219,28 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
   }
 
   void _onFocused(String row, int index) {
-    final before = _rows.indexWhere((r) => r.id == _focusRow);
     _focusRow = row;
     _focusIndex = index;
-    final now = _rows.indexWhere((r) => r.id == row);
-    if (now == before) return;
-    // Another row: the page scrolls just enough to show all of it.
-    final ctx = _rowKeys[row]?.currentContext;
-    if (ctx == null) return;
-    Scrollable.ensureVisible(
-      ctx,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-      alignmentPolicy:
-          now > before ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-    );
+    // The focused row at the band's top - also after ◀/▶, whose own
+    // scrolling (Flutter's traversal) may have nudged the band while a row
+    // was still coming up.
+    _scrollToRow(row);
+  }
+
+  /// Scrolls the band so that [id]'s row is at its top (the last rows as
+  /// far as they go - see the room under them in _band).
+  void _scrollToRow(String id) {
+    if (!_vScroll.hasClients) return;
+    final index = _rows.indexWhere((r) => r.id == id);
+    if (index < 0) return;
+    var offset = 0.0;
+    for (final r in _rows.take(index)) {
+      offset += r.extent;
+    }
+    final p = _vScroll.position;
+    final target = offset.clamp(p.minScrollExtent, p.maxScrollExtent);
+    if ((target - p.pixels).abs() < 1) return;
+    _vScroll.animateTo(target, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
   }
 
   /// ▲/▼ between the rows (keeping the horizontal position), ▲ from the
@@ -227,7 +258,8 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
         // A lifted tile: ◀/▶ move it (the focus stays on it), ▲/▼ do
         // nothing - it stays in its row.
         if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight) {
-          _stepLifted(lifted, key == LogicalKeyboardKey.arrowLeft ? -1 : 1);
+          final left = key == LogicalKeyboardKey.arrowLeft;
+          if (_stepLifted(lifted, left ? -1 : 1)) _navigationSound(left ? 'left' : 'right');
           return KeyEventResult.handled;
         }
         if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) return KeyEventResult.handled;
@@ -237,6 +269,7 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
       }
     }
     if (key == LogicalKeyboardKey.arrowUp) {
+      _navigationSound('up');
       if (from == 0) {
         (_musicShown ? _musicFocus : _menuFocus).requestFocus();
       } else {
@@ -245,11 +278,21 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowDown) {
-      if (from < _rows.length - 1) _moveToRow(row, _rows[from + 1]);
+      if (from < _rows.length - 1) {
+        _navigationSound('down');
+        _moveToRow(row, _rows[from + 1]);
+      }
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.arrowLeft && _focusIndex <= 0) return KeyEventResult.handled;
-    if (key == LogicalKeyboardKey.arrowRight && _focusIndex >= row.count - 1) return KeyEventResult.handled;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      if (_focusIndex <= 0) return KeyEventResult.handled;
+      _navigationSound('left');
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      if (_focusIndex >= row.count - 1) return KeyEventResult.handled;
+      _navigationSound('right');
+    }
+    // ◀/▶ inside the row: Flutter's own traversal moves the focus.
     return KeyEventResult.ignored;
   }
 
@@ -270,13 +313,13 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
   }
 
   /// ◀/▶ with a tile lifted: one place on; the focus stays on the tile and
-  /// the row scrolls along.
-  void _stepLifted(LiftedTile lifted, int direction) {
+  /// the row scrolls along. Whether it moved.
+  bool _stepLifted(LiftedTile lifted, int direction) {
     final row = _row(lifted.row);
-    if (row == null) return;
+    if (row == null) return false;
     final before = lifted.index;
     final index = _move.step(direction, row.tiles.length);
-    if (index == null || index == before) return;
+    if (index == null || index == before) return false;
     setState(() {});
     _focusRow = row.id;
     _focusIndex = index;
@@ -294,6 +337,7 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
         _focusItem(now, i);
       }
     });
+    return true;
   }
 
   /// OK in move mode on the focused item.
@@ -382,10 +426,12 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
   KeyEventResult _onMusicKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      _navigationSound('up');
       _menuFocus.requestFocus();
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      _navigationSound('down');
       _focusCurrentTile();
       return KeyEventResult.handled;
     }
@@ -579,7 +625,7 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
         final to = await chooseGroupFor(context, ref, tile, fromGroupId: group!.id);
         if (to != null) {
           _dropFocus(key);
-          _keepVisible('$to/${tile.id}');
+          _keepVisible(to, tile.id);
         }
       case 'favorite':
         await tiles.add(tile);
@@ -673,18 +719,20 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _focusCurrentTile();
-      final ctx = _rowKeys[_focusRow]?.currentContext;
-      if (ctx != null && ctx.mounted) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 200));
+      _scrollToRow(_focusRow);
     });
   }
 
-  void _keepVisible(String key) {
+  /// A tile that went into another row: the focus follows it there (the
+  /// band brings that row up, see _onFocused).
+  void _keepVisible(String rowId, String tileId) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final node = _tileFocus[key];
-      if (node == null) return;
-      node.requestFocus();
-      final ctx = node.context;
-      if (ctx != null && ctx.mounted) Scrollable.ensureVisible(ctx, alignment: 0.5, duration: const Duration(milliseconds: 200));
+      final row = _row(rowId);
+      if (!mounted || row == null) return;
+      final index = row.tiles.indexWhere((t) => t.id == tileId);
+      if (index < 0) return;
+      _focusItem(row, index);
+      _scrollToIndex(row, index);
     });
   }
 
@@ -763,35 +811,9 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
                           if (moving) _MoveBanner(lifted: _move.lifted != null),
                           // A band across the whole width, like Radio's
                           // "now playing" banner - top bar and band frame
-                          // the picture. With groups it grows upwards and
-                          // scrolls once it fills the screen.
-                          Flexible(
-                            child: Container(
-                              color: Colors.black.withValues(alpha: ref.watch(launcherSettingsProvider).bandOpacity),
-                              // In move mode OK (short / held) is the rows'
-                              // - the tiles let it through.
-                              child: OkLongPress(
-                                onTap: moving ? _moveOkFocused : null,
-                                onLongPress: moving ? _finishMove : null,
-                                child: Focus(
-                                  canRequestFocus: false,
-                                  skipTraversal: true,
-                                  onKeyEvent: _onRowsKey,
-                                  child: SingleChildScrollView(
-                                    controller: _vScroll,
-                                    padding: const EdgeInsets.fromLTRB(32, 16, 32, 8),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        _favoritesRow(_rows.first),
-                                        for (final row in _rows.skip(1)) _groupRow(row),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                          // the picture. One row at a time, with a glimpse
+                          // of the next (see LauncherScreen).
+                          Flexible(child: LayoutBuilder(builder: (context, constraints) => _band(constraints, moving))),
                         ],
                       ),
                     ),
@@ -805,26 +827,89 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
     );
   }
 
+  /// The band with the rows: as high as the favourites plus a glimpse of
+  /// the next row (just the favourites if there are no groups). Under the
+  /// last row there is room enough to bring it up to the top as well.
+  Widget _band(BoxConstraints constraints, bool moving) {
+    final more = _rows.length > 1;
+    final wanted = _bandTop + _rows.first.extent + (more ? _groupHeader + _nextRowPeek : 4);
+    final height = math.min(wanted, constraints.maxHeight);
+    final room = more ? math.max(0.0, height - _bandTop - _rows.last.extent) : 4.0;
+    return Container(
+      height: height,
+      color: Colors.black.withValues(alpha: ref.watch(launcherSettingsProvider).bandOpacity),
+      child: Stack(
+        children: [
+          // In move mode OK (short / held) is the rows' - the tiles let it
+          // through.
+          OkLongPress(
+            onTap: moving ? _moveOkFocused : null,
+            onLongPress: moving ? _finishMove : null,
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: _onRowsKey,
+              child: SingleChildScrollView(
+                controller: _vScroll,
+                padding: const EdgeInsets.fromLTRB(32, _bandTop, 32, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _favoritesRow(_rows.first),
+                    for (final row in _rows.skip(1)) _groupRow(row),
+                    SizedBox(height: room),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // The next row fades out - there is more below.
+          if (more)
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: _nextRowPeek + 12,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x00000000), Color(0xE6000000)],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _favoritesRow(_RowInfo row) {
     final tiles = row.tiles;
     return Column(
       key: _rowKey(row.id),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Icon(Icons.favorite, color: brandGreen, size: 20),
-            const SizedBox(width: 8),
-            Text(context.l10n.radioFavorites,
-                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
-            const Spacer(),
-            Text(
-              LauncherService.supported
-                  ? context.l10n.settingsLauncherOptionsHint(_keyHint(ref, RemoteAction.options))
-                  : context.l10n.settingsLauncherOptionsHintMouse(_keyHint(ref, RemoteAction.options)),
-              style: const TextStyle(color: Colors.white38, fontSize: 13),
-            ),
-          ],
+        SizedBox(
+          height: _favoritesHeader,
+          child: Row(
+            children: [
+              const Icon(Icons.favorite, color: brandGreen, size: 20),
+              const SizedBox(width: 8),
+              Text(context.l10n.radioFavorites,
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              Text(
+                LauncherService.supported
+                    ? context.l10n.settingsLauncherOptionsHint(_keyHint(ref, RemoteAction.options))
+                    : context.l10n.settingsLauncherOptionsHintMouse(_keyHint(ref, RemoteAction.options)),
+                style: const TextStyle(color: Colors.white38, fontSize: 13),
+              ),
+            ],
+          ),
         ),
         SizedBox(
           height: _TileSize.favorite.rowHeight,
@@ -884,8 +969,8 @@ class _LauncherScreenState extends ConsumerState<LauncherScreen> {
           onTap: () => _groupOptions(group),
           onLongPress: () => _groupOptions(group),
           onSecondaryTap: () => _groupOptions(group),
-          child: Padding(
-            padding: const EdgeInsets.only(top: 6),
+          child: SizedBox(
+            height: _groupHeader,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1375,7 +1460,17 @@ class _TileViewState extends ConsumerState<_TileView> {
             onLongPress: widget.onOptions,
             // The mouse on the PC.
             onSecondaryTap: widget.onOptions,
-            child: TileArt(tile: widget.tile),
+            // A group's smaller tile is the favourites' one scaled down:
+            // the same picture, logo and name, just smaller.
+            child: widget.size.width == _TileSize.favorite.width
+                ? TileArt(tile: widget.tile)
+                : FittedBox(
+                    child: SizedBox(
+                      width: _TileSize.favorite.width,
+                      height: _TileSize.favorite.height,
+                      child: TileArt(tile: widget.tile),
+                    ),
+                  ),
           ),
         ),
       ),
@@ -1760,10 +1855,9 @@ class _AppArt extends StatelessWidget {
           Image.memory(image.bytes, width: 80, height: 80, gaplessPlayback: true, filterQuality: FilterQuality.medium),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
+            child: _FitTitle(
               label,
               maxLines: 3,
-              overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
             ),
           ),
@@ -1784,7 +1878,12 @@ class _NameArt extends StatelessWidget {
       color: const Color(0xFF1E2A32),
       alignment: Alignment.center,
       padding: const EdgeInsets.all(12),
-      child: Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 20)),
+      child: _FitTitle(
+        label,
+        maxLines: 3,
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: Colors.white, fontSize: 20),
+      ),
     );
   }
 }
@@ -1822,7 +1921,11 @@ class _PartArt extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                _FitTitle(
+                  title,
+                  maxLines: subtitle == null ? 2 : 1,
+                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                ),
                 if (subtitle != null)
                   Text(
                     subtitle!,
@@ -1892,10 +1995,100 @@ class _BrandArt extends StatelessWidget {
           Icon(icon, color: Colors.white, size: 64),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+            child: _FitTitle(
+              title,
+              maxLines: 3,
+              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
     );
+  }
+}
+
+/// A name inside a tile's picture: as large as [style] says, smaller until
+/// it fits - never broken inside a word, and what's in brackets stays
+/// together ("Heimkino (HDMI 1)" breaks before the bracket only).
+class _FitTitle extends StatelessWidget {
+  const _FitTitle(this.text, {required this.style, this.maxLines = 2, this.textAlign = TextAlign.start});
+
+  final String text;
+  final TextStyle style;
+  final int maxLines;
+  final TextAlign textAlign;
+
+  static const _minFontSize = 11.0;
+
+  /// Font sizes found - tiles are rebuilt on every focus change.
+  static final _sizes = <String, double>{};
+
+  static final _brackets = RegExp(r'\([^)]*\)');
+  static final _breaks = RegExp('[ \n]+');
+
+  /// Spaces in brackets become non-breaking ones.
+  static String _keepTogether(String text) =>
+      text.trim().replaceAllMapped(_brackets, (m) => m[0]!.replaceAll(' ', ' '));
+
+  @override
+  Widget build(BuildContext context) {
+    final label = _keepTogether(text);
+    final base = DefaultTextStyle.of(context).style.merge(style);
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) => Text(
+        label,
+        maxLines: maxLines,
+        overflow: TextOverflow.ellipsis,
+        textAlign: textAlign,
+        style: base.copyWith(fontSize: _fontSize(label, base, scaler, direction, constraints)),
+      ),
+    );
+  }
+
+  double _fontSize(String label, TextStyle base, TextScaler scaler, TextDirection direction, BoxConstraints c) {
+    final largest = base.fontSize ?? 20;
+    if (!c.hasBoundedWidth || label.isEmpty) return largest;
+    final key = '$label|${base.fontFamily}|${base.fontWeight}|$largest|$maxLines|'
+        '${c.maxWidth.toStringAsFixed(1)}|${c.maxHeight}|${scaler.scale(100)}';
+    final known = _sizes[key];
+    if (known != null) return known;
+    var size = largest;
+    try {
+      while (size > _minFontSize && !_fits(label, base.copyWith(fontSize: size), scaler, direction, c)) {
+        size -= 1;
+      }
+    } catch (e) {
+      debugPrint('Tile name "$label": $e');
+    }
+    if (_sizes.length > 400) _sizes.clear();
+    return _sizes[key] = size;
+  }
+
+  bool _fits(String label, TextStyle style, TextScaler scaler, TextDirection direction, BoxConstraints c) {
+    // Each word on a line of its own...
+    for (final word in label.split(_breaks)) {
+      if (word.isEmpty) continue;
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      if (width > c.maxWidth) return false;
+    }
+    // ... and all of it in the lines and the height there are.
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: maxLines,
+    )..layout(maxWidth: c.maxWidth);
+    final fits = !painter.didExceedMaxLines && (!c.hasBoundedHeight || painter.height <= c.maxHeight);
+    painter.dispose();
+    return fits;
   }
 }
