@@ -3,10 +3,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/repositories/settings_repository.dart';
 import '../data/services/display_service.dart';
+import 'foreground_part.dart' show foregroundPartObserver;
 import 'providers.dart';
 import 'system_providers.dart';
 
 final displayServiceProvider = Provider<DisplayService>((ref) => DisplayService());
+
+/// The display stays on while a part (Radio, TV, Filme ...) is in front -
+/// only on Home the device's screensaver and standby may come.
+final keepAwakeInPartsProvider = Provider<void>((ref) {
+  final display = ref.read(displayServiceProvider);
+  void changed() => display.setPartOpen(foregroundPartObserver.part.value != null);
+  foregroundPartObserver.part.addListener(changed);
+  changed();
+  ref.onDispose(() => foregroundPartObserver.part.removeListener(changed));
+});
 
 /// The Haussteuerung's dashboard address ('' = not set up).
 class DashboardUrlNotifier extends Notifier<String> {

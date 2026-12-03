@@ -53,8 +53,14 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    override fun onPause() {
+        resumed = false
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        resumed = true
         HomeButtonService.clearRelaunch(this)
         HomeButtonService.ensureRunning(this)
         // Display by motion: shown over the lock screen, and a lock screen
@@ -98,5 +104,10 @@ class MainActivity : AudioServiceActivity() {
         const val EXTRA_SHOW_LAUNCHER = "at.jaycloud.home.system.SHOW_LAUNCHER"
         const val EXTRA_WAKE = "at.jaycloud.home.system.WAKE"
         private const val BOOT_GRACE_MS = 180_000L
+
+        /** Home System is in front (HomeButtonService checks it after a redirect). */
+        @Volatile
+        var resumed = false
+            private set
     }
 }

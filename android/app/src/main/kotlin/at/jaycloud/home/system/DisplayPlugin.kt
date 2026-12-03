@@ -115,6 +115,7 @@ class DisplayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
         binding.addRequestPermissionsResultListener(this)
         MotionService.dimHandler = { on -> main.post { setDimmed(on) } }
         brightness?.attach(binding.activity)
+        if (keepScreenOn) binding.activity.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // A new window (the activity made again) starts at the device's rate.
         if (wantedFps > 0.0) {
             try {
@@ -133,12 +134,15 @@ class DisplayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
             w.attributes = attrs
             if (on) {
                 w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            } else if (!MotionService.dashboardActive) {
+            } else if (!MotionService.dashboardActive && !keepScreenOn) {
                 w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         }
         channel?.invokeMethod("dimmed", on)
     }
+
+    /** What Dart wants (a part or a film open) - stays after the display was darkened. */
+    private var keepScreenOn = false
 
     override fun onDetachedFromActivityForConfigChanges() = onDetachedFromActivity()
 
@@ -156,6 +160,7 @@ class DisplayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
         when (call.method) {
             "setKeepScreenOn" -> {
                 val on = call.argument<Boolean>("on") ?: false
+                keepScreenOn = on
                 activity?.window?.let {
                     if (on) it.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else it.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

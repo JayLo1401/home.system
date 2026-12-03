@@ -58,7 +58,33 @@ class DisplayService {
     }
   }
 
-  Future<void> setKeepScreenOn(bool on) => _invoke<void>('setKeepScreenOn', {'on': on});
+  /// Screens that keep the display on (a film, the slideshow, ...): each
+  /// [setKeepScreenOn] true in initState matched by a false in dispose.
+  int _keepOnHolds = 0;
+
+  /// A part of Home System (Radio, TV, ...) is in front, not Home - see [setPartOpen].
+  bool _partOpen = false;
+  bool? _keptOn;
+
+  Future<void> setKeepScreenOn(bool on) {
+    _keepOnHolds = on ? _keepOnHolds + 1 : (_keepOnHolds > 0 ? _keepOnHolds - 1 : 0);
+    return _applyKeepOn();
+  }
+
+  /// While a part (Radio, TV, Filme ...) is open the display stays on -
+  /// no screensaver or TV's standby after minutes without a key; only Home
+  /// lets the device's own timeout work (keepAwakeInPartsProvider).
+  Future<void> setPartOpen(bool open) {
+    _partOpen = open;
+    return _applyKeepOn();
+  }
+
+  Future<void> _applyKeepOn() async {
+    final on = _keepOnHolds > 0 || _partOpen;
+    if (on == _keptOn) return;
+    _keptOn = on;
+    await _invoke<void>('setKeepScreenOn', {'on': on});
+  }
 
   /// The screen's refresh rate to [fps] (Android: a display mode of the
   /// same resolution, e.g. 50 Hz for TV); 0 gives it back to the system.

@@ -63,6 +63,8 @@ class HomeSystemApp extends ConsumerWidget {
     ref.watch(tvReminderControllerProvider);
     // TV: the screen's refresh rate (its setting read from the start).
     ref.watch(screenFrameRateProvider);
+    // The display stays on in Radio, TV, ... - not on Home.
+    ref.watch(keepAwakeInPartsProvider);
     return MaterialApp(
       title: 'Home System',
       navigatorKey: appNavigatorKey,

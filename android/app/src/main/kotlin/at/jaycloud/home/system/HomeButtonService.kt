@@ -38,6 +38,37 @@ class HomeButtonService : AccessibilityService() {
     private var launcherShowsOtherScreen = false
     private var lastRedirectAt = 0L
     private val handler = Handler(Looper.getMainLooper())
+
+    /** The last window change was the device's home screen (overlays and Home System aside). */
+    private var homeInFront = false
+
+    /**
+     * A real Home press on the TCL Google TV starts its home screen a second time, a moment after
+     * Home System came to the front (as the key comes up - adb's keys don't show it). That second
+     * start falls into the redirect's debounce and the home screen stayed. So shortly after each
+     * redirect: if the home screen is in front and Home System isn't, once more. Not on Fire TV:
+     * the Home key is caught there, and a second start could restart its 5 s delay.
+     */
+    private var rechecksLeft = 0
+    private val recheckHome = object : Runnable {
+        override fun run() {
+            if (homeInFront && !MainActivity.resumed && !launcherShowsOtherScreen && !deviceSettingsOpen &&
+                redirectEnabled(this@HomeButtonService)
+            ) {
+                lastRedirectAt = SystemClock.elapsedRealtime()
+                Log.i(TAG, "home screen came back -> Home System again")
+                openHomeSystem()
+            }
+            if (--rechecksLeft > 0) handler.postDelayed(this, 700)
+        }
+    }
+
+    private fun recheckSoon() {
+        if (FILTER_HOME_KEY) return
+        handler.removeCallbacks(recheckHome)
+        rechecksLeft = 2
+        handler.postDelayed(recheckHome, 500)
+    }
     private var homeKeyDown = false
     private var homeLongPressed = false
     private val homeLongPress = Runnable {
@@ -158,6 +189,9 @@ class HomeButtonService : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg !in homePackages) {
+            // Not Home System itself: it can show for a moment and the home screen come back
+            // without a window change of its own (MainActivity.resumed tells instead).
+            if (pkg != "android" && pkg != "com.android.systemui" && pkg != packageName) homeInFront = false
             // Some other app is in front: the device's settings, opened from
             // Home System, are left again.
             if (!pkg.contains("settings") && pkg != "android" && pkg != "com.android.systemui") {
@@ -172,13 +206,19 @@ class HomeButtonService : AccessibilityService() {
         // that was last in front.
         val cls = event.className?.toString().orEmpty()
         if (cls in activitiesOf(pkg)) launcherShowsOtherScreen = cls !in homeActivities
+        homeInFront = !launcherShowsOtherScreen
         if (launcherShowsOtherScreen) return
         val now = SystemClock.elapsedRealtime()
-        // One home screen shows as several window changes.
-        if (now - lastRedirectAt < 1500) return
+        // One home screen shows as several window changes - but if it's still in front a bit
+        // later, Home System comes again (see recheckHome).
+        if (now - lastRedirectAt < 1500) {
+            recheckSoon()
+            return
+        }
         lastRedirectAt = now
         Log.i(TAG, "home screen ($pkg, ${event.className}) -> Home System")
         openHomeSystem()
+        recheckSoon()
     }
 
     private fun openHomeSystem() {
@@ -222,6 +262,7 @@ class HomeButtonService : AccessibilityService() {
         } catch (_: Exception) {
         }
         handler.removeCallbacks(unlockTry)
+        handler.removeCallbacks(recheckHome)
         if (instance === this) instance = null
         super.onDestroy()
     }
