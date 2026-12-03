@@ -89,6 +89,23 @@ class HomeButtonService : AccessibilityService() {
             .putLong(KEY_CONFIRMED_VERSION, installTime(this))
             .apply()
         Log.i(TAG, "connected, home screens: $homePackages, home key filter: $FILTER_HOME_KEY")
+        relaunchIfPending()
+    }
+
+    /** After an update: Home System starts again (see [markRelaunchAfterUpdate]). */
+    private fun relaunchIfPending() {
+        try {
+            val p = prefs(this)
+            val at = p.getLong(KEY_RELAUNCH_AT, 0L)
+            if (at == 0L) return
+            p.edit().remove(KEY_RELAUNCH_AT).apply()
+            if (System.currentTimeMillis() - at > RELAUNCH_WINDOW_MS) return
+            val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+            Log.i(TAG, "updated - Home System starts again")
+            startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            Log.w(TAG, "can't start Home System after the update", e)
+        }
     }
 
     /**
@@ -282,6 +299,23 @@ class HomeButtonService : AccessibilityService() {
         private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
         fun redirectEnabled(context: Context) = prefs(context).getBoolean(KEY_REDIRECT, true)
+
+        private const val KEY_RELAUNCH_AT = "relaunch_after_update_at"
+        private const val RELAUNCH_WINDOW_MS = 120_000L
+
+        /**
+         * Just updated (UpdateInstallReceiver): Home System is to come back. Android blocks the
+         * receiver's own start (the app is in the background, the service isn't connected yet) -
+         * the service starts it once it is ([relaunchIfPending]).
+         */
+        fun markRelaunchAfterUpdate(context: Context) {
+            prefs(context).edit().putLong(KEY_RELAUNCH_AT, System.currentTimeMillis()).apply()
+        }
+
+        /** Home System is in front (MainActivity) - nothing left to bring back. */
+        fun clearRelaunch(context: Context) {
+            if (prefs(context).contains(KEY_RELAUNCH_AT)) prefs(context).edit().remove(KEY_RELAUNCH_AT).apply()
+        }
 
         fun setRedirectEnabled(context: Context, enabled: Boolean) =
             prefs(context).edit().putBoolean(KEY_REDIRECT, enabled).apply()

@@ -187,6 +187,9 @@ class UpdateInstallReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             // The update switched the Home key service off.
             HomeButtonService.ensureRunning(context)
+            // Mostly blocked here (an app in the background) - the service starts it once it is
+            // connected again.
+            HomeButtonService.markRelaunchAfterUpdate(context)
             context.packageManager.getLaunchIntentForPackage(context.packageName)
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 ?.let { runCatching { context.startActivity(it) } }

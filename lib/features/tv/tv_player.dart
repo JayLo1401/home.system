@@ -10,6 +10,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../data/models/iptv_channel.dart' show IptvStreamFormat;
 import '../../l10n/l10n.dart';
+import 'video_underlay.dart';
 
 /// One sound track of the channel ("Deutsch", "Originalton", ...).
 @immutable
@@ -363,7 +364,14 @@ class _ExoTvPlayer implements TvPlayer {
 
   @override
   Widget view() => Center(
-        child: AspectRatio(aspectRatio: _controller.value.aspectRatio, child: VideoPlayer(_controller)),
+        child: AspectRatio(
+          aspectRatio: _controller.value.aspectRatio,
+          // Android 10+: the picture under Flutter's (no platform view, see VideoUnderlay).
+          child: TvPlayer._androidSdk >= 29
+              // ignore: invalid_use_of_visible_for_testing_member
+              ? VideoUnderlay(playerId: _controller.playerId)
+              : VideoPlayer(_controller),
+        ),
       );
 
   @override

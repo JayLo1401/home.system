@@ -12,7 +12,10 @@ import io.flutter.FlutterInjector
 import io.flutter.Log
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.FlutterPlugin.FlutterPluginBinding
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugins.videoplayer.AndroidVideoPlayerApi.Companion.setUp
 import io.flutter.plugins.videoplayer.VideoPlayerInstanceApi.Companion.setUp
 import io.flutter.plugins.videoplayer.platformview.PlatformVideoViewFactory
@@ -39,8 +42,11 @@ internal typealias TexturePlayerConstructor =
 /** Android platform implementation of the VideoPlayerPlugin. */
 class VideoPlayerPlugin
 /** Register this with the v2 embedding for the plugin to respond to lifecycle callbacks. */
-: FlutterPlugin, AndroidVideoPlayerApi {
+: FlutterPlugin, ActivityAware, AndroidVideoPlayerApi {
   private val videoPlayers = LongSparseArray<VideoPlayer>()
+  // Home Media: the picture under Flutter's (see VideoUnderlay.kt).
+  private val underlay = VideoUnderlay { id -> videoPlayers.get(id) }
+  private var underlayChannel: MethodChannel? = null
   private var flutterState: FlutterState? = null
   private val sharedOptions = VideoPlayerOptions()
   private var nextPlayerIdentifier: Long = 1
@@ -75,6 +81,26 @@ class VideoPlayerPlugin
 
     binding.platformViewRegistry.registerViewFactory(
         "plugins.flutter.dev/video_player_android", PlatformVideoViewFactory(videoPlayers::get))
+    underlayChannel =
+        MethodChannel(binding.binaryMessenger, "home_system/video_underlay").also {
+          it.setMethodCallHandler(underlay)
+        }
+  }
+
+  override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+    underlay.activity = binding.activity
+  }
+
+  override fun onDetachedFromActivityForConfigChanges() {
+    underlay.activity = null
+  }
+
+  override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
+    underlay.activity = binding.activity
+  }
+
+  override fun onDetachedFromActivity() {
+    underlay.activity = null
   }
 
   override fun onDetachedFromEngine(binding: FlutterPluginBinding) {
@@ -83,11 +109,17 @@ class VideoPlayerPlugin
     }
     flutterState?.stopListening(binding.binaryMessenger)
     flutterState = null
+    underlayChannel?.setMethodCallHandler(null)
+    underlayChannel = null
+    underlay.activity = null
     onDestroy()
   }
 
   private fun disposeAllPlayers() {
-    videoPlayers.forEach { _, value -> value.dispose() }
+    videoPlayers.forEach { id, value ->
+      underlay.forget(id)
+      value.dispose()
+    }
     videoPlayers.clear()
   }
 
@@ -198,6 +230,7 @@ class VideoPlayerPlugin
 
   override fun dispose(playerId: Long) {
     val player = getPlayer(playerId)
+    underlay.forget(playerId)
     player.dispose()
     videoPlayers.remove(playerId)
   }

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
 import at.jaycloud.home.system.dab.DabRtlSdrPlugin
 import at.jaycloud.home.system.rtlsdr.RtlSdrUsbPlugin
@@ -30,6 +31,13 @@ class MainActivity : AudioServiceActivity() {
         flutterEngine.plugins.add(CrashGuard.Plugin())
     }
 
+    /**
+     * Flutter's surface see-through: TV's picture lies under it in its own SurfaceView
+     * (video_player_android's VideoUnderlay.kt), Flutter punches a hole where it shows. Every
+     * screen still paints its own background, so nothing else changes.
+     */
+    override fun getTransparencyMode(): TransparencyMode = TransparencyMode.transparent
+
     private var createdAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,6 +55,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onResume() {
         super.onResume()
+        HomeButtonService.clearRelaunch(this)
         HomeButtonService.ensureRunning(this)
         // Display by motion: shown over the lock screen, and a lock screen
         // without PIN goes away when the display comes back.
