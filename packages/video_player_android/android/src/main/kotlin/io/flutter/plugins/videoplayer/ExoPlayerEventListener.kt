@@ -5,12 +5,16 @@ package io.flutter.plugins.videoplayer
 
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 
 internal abstract class ExoPlayerEventListener(
     protected val exoPlayer: ExoPlayer,
@@ -129,9 +133,27 @@ internal abstract class ExoPlayerEventListener(
       // https://exoplayer.dev/live-streaming.html#behindlivewindowexception-and-error_code_behind_live_window
       exoPlayer.seekToDefaultPosition()
       exoPlayer.prepare()
+    } else if (retryWithoutTunneling(error)) {
+      return
     } else {
       events.onError("VideoError", "Video player had error $error", null)
     }
+  }
+
+  /**
+   * Home Media: a decoder or sound output that fails in tunneled playback (see
+   * PlatformViewVideoPlayer) - once more without tunneling instead of an error. False if
+   * tunneling was off already or the error isn't the decoder's / the sound output's.
+   */
+  @OptIn(UnstableApi::class)
+  private fun retryWithoutTunneling(error: PlaybackException): Boolean {
+    if (error.errorCode !in 4000..5999) return false
+    val selector = exoPlayer.trackSelector as? DefaultTrackSelector ?: return false
+    if (!selector.parameters.tunnelingEnabled) return false
+    Log.w("VideoPlayer", "tunneled playback failed, again without tunneling", error)
+    selector.setParameters(selector.buildUponParameters().setTunnelingEnabled(false))
+    exoPlayer.prepare()
+    return true
   }
 
   override fun onIsPlayingChanged(isPlaying: Boolean) {

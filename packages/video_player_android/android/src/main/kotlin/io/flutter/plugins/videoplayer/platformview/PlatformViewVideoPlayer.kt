@@ -84,6 +84,13 @@ constructor(
         }
         builder.setLoadControl(loadControl.build())
         val trackSelector = DefaultTrackSelector(context)
+        // Home Media: tunneled playback - the decoder hands the picture straight to the TV's
+        // video pipeline (deinterlacing, scaling, colours, motion smoothing, the panel's own
+        // refresh), as with an HDMI input. Without it the picture went through the GPU into the
+        // 60 Hz UI: on a TCL TV (MediaTek, only a 60 Hz mode) 25 frames judder, no upscaling,
+        // pale colours. ExoPlayer falls back by itself where a decoder can't tunnel; a decoder
+        // that fails in it plays again without (ExoPlayerEventListener.retryWithoutTunneling).
+        trackSelector.setParameters(trackSelector.buildUponParameters().setTunnelingEnabled(true))
         builder
             .setTrackSelector(trackSelector)
             .setMediaSourceFactory(asset.getMediaSourceFactory(context))

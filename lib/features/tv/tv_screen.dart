@@ -2749,14 +2749,25 @@ class _ChannelListState extends ConsumerState<_ChannelList> with TvChannelMoveMi
                 const Spacer(),
                 // Like Radio's: the settings top right, next to the clock.
                 // How TV is used (a popup) - left of the settings.
-                _BouquetChip(
-                  label: context.l10n.tvHelpButton,
-                  icon: Icons.info_outline,
-                  compact: true,
-                  onTap: () => showDialog<void>(context: context, builder: (_) => const _TvHelp()),
+                _SidewaysFocus(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _BouquetChip(
+                        label: context.l10n.tvHelpButton,
+                        icon: Icons.info_outline,
+                        compact: true,
+                        onTap: () => showDialog<void>(context: context, builder: (_) => const _TvHelp()),
+                      ),
+                      const SizedBox(width: 8),
+                      _BouquetChip(
+                          label: context.l10n.tvSettingsButton,
+                          icon: Icons.settings,
+                          compact: true,
+                          onTap: widget.onSettings),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 8),
-                _BouquetChip(label: context.l10n.tvSettingsButton, icon: Icons.settings, compact: true, onTap: widget.onSettings),
                 const SizedBox(width: 16),
                 const TvClock(),
               ],
@@ -3107,22 +3118,7 @@ class _BouquetChoice extends StatelessWidget {
           onTap: () => onPick(b),
         ),
     ];
-    // Left/right move between the lists here (the channel rows below use
-    // them for info and the programme guide).
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      onKeyEvent: (node, event) {
-        if (event is! KeyDownEvent) return KeyEventResult.ignored;
-        final key = event.logicalKey;
-        if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight) {
-          FocusScope.of(context).focusInDirection(
-            key == LogicalKeyboardKey.arrowLeft ? TraversalDirection.left : TraversalDirection.right,
-          );
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
+    return _SidewaysFocus(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -3157,6 +3153,33 @@ class _BouquetChoice extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Left/right move between the chips inside (the lists, the header's
+/// "Bedienung" and settings) - the channel list around them takes those
+/// keys for the programme guide and closing.
+class _SidewaysFocus extends StatelessWidget {
+  const _SidewaysFocus({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (node, event) {
+          if (event is! KeyDownEvent) return KeyEventResult.ignored;
+          final key = event.logicalKey;
+          if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight) {
+            FocusScope.of(context).focusInDirection(
+              key == LogicalKeyboardKey.arrowLeft ? TraversalDirection.left : TraversalDirection.right,
+            );
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: child,
+      );
 }
 
 class _BouquetChip extends StatefulWidget {
