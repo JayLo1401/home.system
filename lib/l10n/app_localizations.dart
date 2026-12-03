@@ -10957,7 +10957,7 @@ abstract class AppLocalizations {
   /// No description provided for @tvRecGuideKeyHint.
   ///
   /// In de, this message translates to:
-  /// **'OK umschalten  ·  OK lang Erinnern/Aufnehmen  ·  {optionsKey} alle Sendungen  ·  ‹‹ ›› ±3 Std.'**
+  /// **'OK Sendungsinfo  ·  {optionsKey} alle Sendungen  ·  ‹‹ ›› ±3 Std.'**
   String tvRecGuideKeyHint(String optionsKey);
 
   /// No description provided for @tvRecIsRecorded.
@@ -10977,6 +10977,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'OK: Erinnern oder Aufnehmen'**
   String get tvRecOkActionsHint;
+
+  /// No description provided for @tvRecOkWatchHint.
+  ///
+  /// In de, this message translates to:
+  /// **'OK: Ansehen oder Aufnehmen'**
+  String get tvRecOkWatchHint;
+
+  /// No description provided for @tvRecWatch.
+  ///
+  /// In de, this message translates to:
+  /// **'Ansehen'**
+  String get tvRecWatch;
 
   /// No description provided for @tvShiftTitle.
   ///

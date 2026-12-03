@@ -17,6 +17,9 @@ import 'tv_widgets.dart';
 /// A channel's programme guide (from the receiver's EPG, usually a week):
 /// the programmes by day on the left, the focused one's description on the
 /// right. Back closes it.
+///
+/// Closes with the channel to watch ("Ansehen" in a programme's info) or
+/// nothing.
 class TvEpgScreen extends ConsumerStatefulWidget {
   const TvEpgScreen({super.key, required this.channel});
 
@@ -29,9 +32,13 @@ class TvEpgScreen extends ConsumerStatefulWidget {
 class _TvEpgScreenState extends ConsumerState<TvEpgScreen> {
   E2Event? _focused;
 
-  /// OK on a programme: remind of it / record it (see
-  /// showTvProgrammeActions).
-  Future<void> _actions(E2Event e) => showTvProgrammeActions(context, ref, channel: widget.channel, event: e);
+  /// OK on a programme: its info - remind of it, record it; one on now
+  /// watched (closes with the channel, see showTvProgrammeInfo).
+  Future<void> _info(E2Event e) async {
+    setState(() => _focused = e);
+    final watch = await showTvProgrammeInfo(context, ref, channel: widget.channel, event: e);
+    if (watch && mounted) Navigator.of(context).pop(widget.channel);
+  }
 
   String _day(DateTime t) {
     final l10n = context.l10n;
@@ -113,10 +120,10 @@ class _TvEpgScreenState extends ConsumerState<TvEpgScreen> {
                         autofocus: i == 0,
                         selected: running,
                         onFocused: () => setState(() => _focused = e),
-                        onTap: () {
-                          setState(() => _focused = e);
-                          unawaited(_actions(e));
-                        },
+                        onTap: () => unawaited(_info(e)),
+                        // Also held: decided on release, so the held key's
+                        // repeats don't land in the info ("Ansehen" at once).
+                        onLongPress: () => unawaited(_info(e)),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           child: Row(
@@ -178,7 +185,7 @@ class _TvEpgScreenState extends ConsumerState<TvEpgScreen> {
                                     if (shown.runsAt(now)) context.l10n.tvReminderRunningHint,
                                     if (recorded(shown)) context.l10n.tvRecIsRecorded,
                                     if (reminded(shown)) context.l10n.tvRecIsReminded,
-                                    context.l10n.tvRecOkActionsHint,
+                                    shown.runsAt(now) ? context.l10n.tvRecOkWatchHint : context.l10n.tvRecOkActionsHint,
                                   ].join('  ·  '),
                                   style: const TextStyle(color: Colors.white54, fontSize: 15),
                                 ),

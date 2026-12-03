@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -8,6 +9,7 @@ import '../../core/theme.dart';
 import '../../data/services/enigma2_recordings.dart';
 import '../../data/services/enigma2_service.dart';
 import '../../l10n/l10n.dart';
+import 'tv_providers.dart';
 import 'tv_recording_providers.dart';
 import 'tv_reminder_providers.dart';
 import 'tv_widgets.dart';
@@ -52,9 +54,12 @@ void _say(BuildContext context, String text) {
     ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 4)));
 }
 
-/// OK on a programme (long OK in the guide, OK in a channel's list): remind
-/// of it, record it (by the receiver), or take either back.
-Future<void> showTvProgrammeActions(
+/// OK on a programme (the guide, a channel's list): the programme in full -
+/// day, time, description - and what can be done with it: one on now
+/// watched (OK again: "Ansehen" has the focus - also on the channel already
+/// on), reminded of, recorded by the receiver, or either taken back.
+/// True: watch it - the caller closes and switches to [channel].
+Future<bool> showTvProgrammeInfo(
   BuildContext context,
   WidgetRef ref, {
   required E2Channel channel,
@@ -64,68 +69,29 @@ Future<void> showTvProgrammeActions(
   final running = event.runsAt(DateTime.now());
   final reminded = ref.read(tvRemindersProvider.notifier).isSet(channel.ref, event.begin);
   final timers = await _timers(ref);
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   final timer = timers == null ? null : timerForEvent(timers, channel.ref, event);
-  final folderSet = ref.read(tvRecordingFolderSetProvider);
   final choice = await showDialog<String>(
     context: context,
-    builder: (context) => SimpleDialog(
-      backgroundColor: const Color(0xFF111A16),
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(event.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-          const SizedBox(height: 4),
-          Text('${channel.name}  ·  ${tvProgrammeWhen(context, event.begin, event.end)}',
-              style: const TextStyle(color: brandGreen, fontSize: 15)),
-        ],
-      ),
-      children: [
-        if (!running)
-          TvRow(
-            autofocus: true,
-            onTap: () => Navigator.of(context).pop('remind'),
-            child: ListTile(
-              leading: Icon(reminded ? Icons.notifications_off_outlined : Icons.notifications_active, color: brandGreen),
-              title: Text(reminded ? l.tvRecReminderOff : l.tvRecReminderOn),
-            ),
-          ),
-        // Without the recordings folder: greyed out (deleting a timer stays).
-        if (timer == null && !folderSet)
-          TvRow(
-            autofocus: running,
-            onTap: () => Navigator.of(context).pop('nofolder'),
-            child: ListTile(
-              enabled: false,
-              leading: const Icon(Icons.fiber_manual_record, color: Colors.white24),
-              title: Text(running ? l.tvRecRecordRest : l.tvRecRecord),
-              subtitle: Text(l.tvRecNoFolder),
-            ),
-          )
-        else
-          TvRow(
-            autofocus: running,
-            onTap: () => Navigator.of(context).pop(timer == null ? 'record' : 'unrecord'),
-            child: ListTile(
-              leading: Icon(timer == null ? Icons.fiber_manual_record : Icons.delete_outline, color: tvRecordRed),
-              title: Text(timer == null ? (running ? l.tvRecRecordRest : l.tvRecRecord) : l.tvRecDeleteTimer),
-              subtitle: timer != null && timer.running ? Text(l.tvRecRunningNow) : null,
-            ),
-          ),
-        TvRow(
-          onTap: () => Navigator.of(context).pop(),
-          child: ListTile(leading: const Icon(Icons.close), title: Text(l.commonCancel)),
-        ),
-      ],
+    builder: (context) => _ProgrammeInfoDialog(
+      config: ref.read(enigma2ConfigProvider),
+      channel: channel,
+      event: event,
+      running: running,
+      reminded: reminded,
+      timer: timer,
+      folderSet: ref.read(tvRecordingFolderSetProvider),
     ),
   );
-  if (!context.mounted || choice == null) return;
+  if (!context.mounted || choice == null) return false;
   switch (choice) {
+    case 'watch':
+      return true;
     case 'remind':
       final notifier = ref.read(tvRemindersProvider.notifier);
       if (!await notifier.toggle(event, channel)) {
         if (context.mounted) _say(context, l.tvReminderAlreadyRunning);
-        return;
+        return false;
       }
       if (context.mounted) {
         _say(context, reminded ? l.tvReminderRemoved(event.title) : l.tvReminderSet(event.title, hhmm(event.begin), channel.name));
@@ -136,6 +102,152 @@ Future<void> showTvProgrammeActions(
       if (timer != null) await deleteTvTimer(context, ref, timer, ask: false);
     case 'nofolder':
       _say(context, l.tvRecNoFolderHint);
+  }
+  return false;
+}
+
+/// See [showTvProgrammeInfo]: closes with 'watch', 'remind', 'record',
+/// 'unrecord', 'nofolder' or nothing.
+class _ProgrammeInfoDialog extends StatefulWidget {
+  const _ProgrammeInfoDialog({
+    required this.config,
+    required this.channel,
+    required this.event,
+    required this.running,
+    required this.reminded,
+    required this.timer,
+    required this.folderSet,
+  });
+
+  final Enigma2Config? config;
+  final E2Channel channel;
+  final E2Event event;
+  final bool running;
+  final bool reminded;
+  final E2Timer? timer;
+  final bool folderSet;
+
+  @override
+  State<_ProgrammeInfoDialog> createState() => _ProgrammeInfoDialogState();
+}
+
+class _ProgrammeInfoDialogState extends State<_ProgrammeInfoDialog> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// ▲/▼ scroll a long description - the buttons are side by side, the keys
+  /// have nothing else to do here (at either end they're left to the focus).
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final down = key == LogicalKeyboardKey.arrowDown;
+    if ((!down && key != LogicalKeyboardKey.arrowUp) || !_scroll.hasClients) return KeyEventResult.ignored;
+    final p = _scroll.position;
+    final to = (p.pixels + (down ? 120 : -120)).clamp(p.minScrollExtent, p.maxScrollExtent);
+    if (to == p.pixels) return KeyEventResult.ignored;
+    unawaited(_scroll.animateTo(to, duration: const Duration(milliseconds: 150), curve: Curves.easeOut));
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final e = widget.event;
+    final channel = widget.channel;
+    final config = widget.config;
+    final timer = widget.timer;
+    final running = widget.running;
+    final status = [
+      if (running) l.tvReminderRunningHint,
+      if (timer != null) timer.running ? l.tvRecRunningNow : l.tvRecIsRecorded,
+      if (widget.reminded) l.tvRecIsReminded,
+    ];
+    void close([String? choice]) => Navigator.of(context).pop(choice);
+    final recordLabel = Text(timer != null ? l.tvRecDeleteTimer : (running ? l.tvRecRecordRest : l.tvRecRecord));
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _onKey,
+      child: AlertDialog(
+        backgroundColor: const Color(0xFF0E151A),
+        titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+        title: Row(
+          children: [
+            if (config != null) ...[
+              Picon(config: config, channel: channel, width: 76, height: 46),
+              const SizedBox(width: 14),
+            ],
+            Expanded(
+              child: TvChannelName('${channel.number} · ${channel.name}',
+                  serviceRef: channel.ref,
+                  maxLines: 2,
+                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 720,
+          child: SingleChildScrollView(
+            controller: _scroll,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(e.title, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                Text('${tvProgrammeWhen(context, e.begin, e.end)}  ·  ${l.tvMinutes(e.duration.inMinutes)}',
+                    style: const TextStyle(color: brandGreen, fontSize: 16)),
+                if (running) ...[const SizedBox(height: 8), EventProgress(event: e, width: 400)],
+                if (status.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(status.join('  ·  '), style: const TextStyle(color: Colors.white54, fontSize: 15)),
+                ],
+                const SizedBox(height: 14),
+                Text(e.description.isEmpty ? l.tvNoDescription : e.description,
+                    style: const TextStyle(color: Colors.white70, fontSize: 17, height: 1.4)),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          if (running)
+            FilledButton.icon(
+              autofocus: true,
+              onPressed: () => close('watch'),
+              icon: const Icon(Icons.play_arrow),
+              label: Text(l.tvRecWatch),
+            )
+          else
+            TextButton.icon(
+              autofocus: true,
+              onPressed: () => close('remind'),
+              icon: Icon(widget.reminded ? Icons.notifications_off_outlined : Icons.notifications_active),
+              label: Text(widget.reminded ? l.tvRecReminderOff : l.tvRecReminderOn),
+            ),
+          // Without the recordings folder: greyed out, OK says why (deleting
+          // a timer stays).
+          if (timer == null && !widget.folderSet)
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Colors.white38),
+              onPressed: () => close('nofolder'),
+              icon: const Icon(Icons.fiber_manual_record),
+              label: recordLabel,
+            )
+          else
+            TextButton.icon(
+              onPressed: () => close(timer == null ? 'record' : 'unrecord'),
+              icon: Icon(timer == null ? Icons.fiber_manual_record : Icons.delete_outline, color: tvRecordRed),
+              label: recordLabel,
+            ),
+          TextButton(onPressed: close, child: Text(l.commonClose)),
+        ],
+      ),
+    );
   }
 }
 

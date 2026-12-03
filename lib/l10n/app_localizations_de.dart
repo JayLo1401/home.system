@@ -6494,7 +6494,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String tvRecGuideKeyHint(String optionsKey) {
-    return 'OK umschalten  ·  OK lang Erinnern/Aufnehmen  ·  $optionsKey alle Sendungen  ·  ‹‹ ›› ±3 Std.';
+    return 'OK Sendungsinfo  ·  $optionsKey alle Sendungen  ·  ‹‹ ›› ±3 Std.';
   }
 
   @override
@@ -6505,6 +6505,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get tvRecOkActionsHint => 'OK: Erinnern oder Aufnehmen';
+
+  @override
+  String get tvRecOkWatchHint => 'OK: Ansehen oder Aufnehmen';
+
+  @override
+  String get tvRecWatch => 'Ansehen';
 
   @override
   String get tvShiftTitle => 'Timeshift';

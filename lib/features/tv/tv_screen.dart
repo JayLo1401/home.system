@@ -885,7 +885,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     if (choice == 'nofolder') _showNote(context.l10n.tvRecNoFolderHint);
     if (choice == 'leave') _leave();
     if (choice == 'guide') await _openGuide(_current);
-    if (choice == 'epg') _openEpg();
+    if (choice == 'epg') await _openEpg();
     if (choice == 'audio') await _chooseAudio();
     if (choice == 'hbbtv') _openHbbtv();
     if (choice == 'live' && _player is TvTimeshiftPlayer) await (_player! as TvTimeshiftPlayer).goLive();
@@ -1181,10 +1181,15 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     return _DigitPreview(digits: _digits, wait: _digitWait, config: config, channel: channel, now: now);
   }
 
-  void _openEpg() {
+  /// The programmes of the channel on air - "Ansehen" there closes it back
+  /// to the picture.
+  Future<void> _openEpg() async {
     final c = _current;
     if (c == null) return;
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => TvEpgScreen(channel: c)));
+    final watch = await Navigator.of(context).push<E2Channel>(MaterialPageRoute(builder: (_) => TvEpgScreen(channel: c)));
+    if (!mounted || watch == null) return;
+    _hideList();
+    if (watch.ref != _current?.ref) unawaited(_tune(watch));
   }
 
   /// How long the next digit of a channel number may take.

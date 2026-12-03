@@ -23,10 +23,11 @@ import 'tv_widgets.dart';
 ///
 /// Remote: left/right the previous/next programme, up/down the channel
 /// above/below at the same time, channel +/- (page up/down) a page of
-/// channels, ⏪/⏩ three hours, OK switches to the channel, the options key
-/// lists all programmes of the channel, Back closes. The mouse: a click
-/// marks a programme, a second one switches, the wheel moves through the
-/// channels.
+/// channels, ⏪/⏩ three hours, OK the programme's info (one on now: OK
+/// again switches to the channel), the channel list key switches at once,
+/// the options key lists all programmes of the channel, Back closes. The
+/// mouse: a click marks a programme, a second one shows its info, the wheel
+/// moves through the channels.
 ///
 /// Closes with the channel to switch to (or nothing).
 class TvGuideScreen extends ConsumerStatefulWidget {
@@ -212,27 +213,29 @@ class _TvGuideScreenState extends ConsumerState<TvGuideScreen> {
     if (_row < channels.length) Navigator.of(context).pop(channels[_row]);
   }
 
-  /// Holding OK: remind of / record the marked programme (a short press
-  /// still switches).
+  /// OK: the marked programme's info (see [_info]).
   static final _okKeys = {
     LogicalKeyboardKey.select,
     LogicalKeyboardKey.enter,
     LogicalKeyboardKey.numpadEnter,
     LogicalKeyboardKey.gameButtonA,
   };
-  static const _hold = Duration(milliseconds: 600);
-  DateTime? _okDownAt;
+  bool _okDown = false;
 
-  /// Remind / record [e] on [channel] (holding OK, a long click).
-  Future<void> _actions(E2Channel channel, E2Event? e) async {
-    if (e == null) return;
-    await showTvProgrammeActions(context, ref, channel: channel, event: e);
-    if (mounted) _focus.requestFocus();
+  /// [e] on [channel] in full - remind of it, record it; one on now watched
+  /// (closes the guide with the channel, also the one already on). A channel
+  /// without programme info is switched to at once.
+  Future<void> _info(E2Channel channel, E2Event? e) async {
+    if (e == null) return Navigator.of(context).pop(channel);
+    final watch = await showTvProgrammeInfo(context, ref, channel: channel, event: e);
+    if (!mounted) return;
+    if (watch) return Navigator.of(context).pop(channel);
+    _focus.requestFocus();
   }
 
-  void _focusedActions() {
+  void _focusedInfo() {
     final channels = _channels;
-    if (_row < channels.length) unawaited(_actions(channels[_row], _focused));
+    if (_row < channels.length) unawaited(_info(channels[_row], _focused));
   }
 
   /// The record key: the marked programme recorded (or its timer deleted).
@@ -243,22 +246,27 @@ class _TvGuideScreenState extends ConsumerState<TvGuideScreen> {
     unawaited(toggleTvRecording(context, ref, channel: channels[_row], event: e));
   }
 
-  void _openChannelList() {
+  /// All programmes of the marked channel - "Ansehen" there closes the guide
+  /// with it too.
+  Future<void> _openChannelList() async {
     final channels = _channels;
     if (_row >= channels.length) return;
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => TvEpgScreen(channel: channels[_row])));
+    final watch = await Navigator.of(context)
+        .push<E2Channel>(MaterialPageRoute(builder: (_) => TvEpgScreen(channel: channels[_row])));
+    if (mounted && watch != null) Navigator.of(context).pop(watch);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
     if (_okKeys.contains(key)) {
-      // Decided on release: short = switch, held = remind / record.
+      // Decided on release: the info opened on key-down would get the held
+      // key's repeats ("Ansehen" pressed at once). Only after a press here -
+      // not the release of the OK that opened the guide or closed a dialog.
       if (event is KeyDownEvent) {
-        _okDownAt = DateTime.now();
-      } else if (event is KeyUpEvent) {
-        final down = _okDownAt;
-        _okDownAt = null;
-        if (down != null) DateTime.now().difference(down) >= _hold ? _focusedActions() : _pick();
+        _okDown = true;
+      } else if (event is KeyUpEvent && _okDown) {
+        _okDown = false;
+        _focusedInfo();
       }
       return KeyEventResult.handled;
     }
@@ -285,18 +293,22 @@ class _TvGuideScreenState extends ConsumerState<TvGuideScreen> {
     } else if (event is KeyDownEvent && keys.matches(RemoteAction.channelList, key)) {
       _pick();
     } else if (event is KeyDownEvent && keys.matches(RemoteAction.options, key)) {
-      _openChannelList();
+      unawaited(_openChannelList());
     } else {
       return KeyEventResult.ignored;
     }
     return KeyEventResult.handled;
   }
 
-  /// The mouse: a click marks, a click on the marked programme switches.
+  /// The mouse: a click marks, a click on the marked programme shows its
+  /// info.
   void _tapCell(int row, E2Event? e) {
     final now = DateTime.now();
     final t = e == null ? _cursor : (e.begin.isBefore(now) ? now : e.begin);
-    if (row == _row && (e == null || _focused == e)) return _pick();
+    final channels = _channels;
+    if (row == _row && row < channels.length && (e == null || _focused == e)) {
+      return unawaited(_info(channels[row], e));
+    }
     setState(() {
       _row = row;
       _cursor = t;
@@ -362,7 +374,7 @@ class _TvGuideScreenState extends ConsumerState<TvGuideScreen> {
                                                 focusedRow: r == _row,
                                                 focusedEvent: r == _row ? focused : null,
                                                 onTap: (e) => _tapCell(r, e),
-                                                onLongPress: (e) => unawaited(_actions(channels[r], e)),
+                                                onLongPress: (e) => unawaited(_info(channels[r], e)),
                                                 reminded: (e) => reminded(channels[r], e),
                                                 recorded: (e) => isRecorded(timers, channels[r].ref, e),
                                               ),

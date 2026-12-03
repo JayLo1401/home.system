@@ -2259,7 +2259,7 @@
     }
   },
   "tvRecOnlyReceiver": "Only the receiver's channels can be recorded.",
-  "tvRecGuideKeyHint": "OK switch  ·  hold OK remind/record  ·  {optionsKey} all programmes  ·  ‹‹ ›› ±3 h",
+  "tvRecGuideKeyHint": "OK programme info  ·  {optionsKey} all programmes  ·  ‹‹ ›› ±3 h",
   "@tvRecGuideKeyHint": {
     "placeholders": {
       "optionsKey": {
@@ -2270,6 +2270,8 @@
   "tvRecIsRecorded": "Recording scheduled",
   "tvRecIsReminded": "Reminder set",
   "tvRecOkActionsHint": "OK: remind or record",
+  "tvRecOkWatchHint": "OK: watch or record",
+  "tvRecWatch": "Watch",
   "tvShiftTitle": "Timeshift",
   "tvShiftLive": "Live",
   "tvShiftKeyHint": "‹ › ±10 s  ·  ‹‹ ›› ±1 min  ·  ⏯/Space pause  ·  Stop/End: live  ·  PC: J/L ±1 min",

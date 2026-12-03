@@ -4189,7 +4189,7 @@
     }
   },
   "tvRecOnlyReceiver": "Aufnehmen geht nur mit Sendern des Receivers.",
-  "tvRecGuideKeyHint": "OK umschalten  ·  OK lang Erinnern/Aufnehmen  ·  {optionsKey} alle Sendungen  ·  ‹‹ ›› ±3 Std.",
+  "tvRecGuideKeyHint": "OK Sendungsinfo  ·  {optionsKey} alle Sendungen  ·  ‹‹ ›› ±3 Std.",
   "@tvRecGuideKeyHint": {
     "placeholders": {
       "optionsKey": {
@@ -4200,6 +4200,8 @@
   "tvRecIsRecorded": "Aufnahme geplant",
   "tvRecIsReminded": "Erinnerung gesetzt",
   "tvRecOkActionsHint": "OK: Erinnern oder Aufnehmen",
+  "tvRecOkWatchHint": "OK: Ansehen oder Aufnehmen",
+  "tvRecWatch": "Ansehen",
   "tvShiftTitle": "Timeshift",
   "tvShiftLive": "Live",
   "tvShiftKeyHint": "‹ › ±10 s  ·  ‹‹ ›› ±1 Min.  ·  ⏯/Leertaste Pause  ·  Stopp/Ende: Live  ·  PC: J/L ±1 Min.",
