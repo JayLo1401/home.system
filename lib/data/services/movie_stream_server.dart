@@ -29,6 +29,40 @@ class NasSegment {
   String toString() => 'NasSegment($path @$offset +$length)';
 }
 
+/// The bytes [start] to [end] (exclusive) of [segments] joined - as
+/// segments, neighbours in the same file as one.
+List<NasSegment> sliceNasSegments(List<NasSegment> segments, int start, int end) {
+  final out = <NasSegment>[];
+  var at = 0;
+  for (final s in segments) {
+    final segmentEnd = at + s.length;
+    if (segmentEnd > start && at < end) {
+      final from = max(start, at) - at;
+      final to = min(end, segmentEnd) - at;
+      out.add(NasSegment(s.path, s.offset + from, to - from));
+    }
+    at = segmentEnd;
+    if (at >= end) break;
+  }
+  return out;
+}
+
+/// [segments] with neighbours in the same file (one right after the
+/// other) as one - fewer NAS transfers to start.
+List<NasSegment> joinNasSegments(Iterable<NasSegment> segments) {
+  final out = <NasSegment>[];
+  for (final s in segments) {
+    if (s.length <= 0) continue;
+    final last = out.lastOrNull;
+    if (last != null && last.path == s.path && last.offset + last.length == s.offset) {
+      out[out.length - 1] = NasSegment(s.path, last.offset, last.length + s.length);
+    } else {
+      out.add(s);
+    }
+  }
+  return out;
+}
+
 /// [segments] one after the other, as one file: a film file (one
 /// segment), the VOB parts of a DVD folder, or the VOB files' places
 /// inside an ISO image.
@@ -76,8 +110,9 @@ class PacketMappedSource implements MovieByteSource {
   final int inSize;
   final int outSize;
 
-  /// One whole packet in, its [outSize] bytes out (may change it in place).
-  Uint8List Function(Uint8List packet) map;
+  /// One whole packet in - the [index]th of the file -, its [outSize] bytes
+  /// out (may change it in place).
+  Uint8List Function(Uint8List packet, int index) map;
 
   @override
   final int length;
@@ -92,6 +127,7 @@ class PacketMappedSource implements MovieByteSource {
     final inEnd = min(base.length, lastPacket * inSize);
     final mapper = map;
     var outPosition = firstPacket * outSize; // of the next packet out
+    var index = firstPacket; // of the next packet mapped
     // Copies: [map] may change the packets in place.
     final pending = BytesBuilder();
 
@@ -113,14 +149,14 @@ class PacketMappedSource implements MovieByteSource {
         // Same size (DVD packs): rewritten where they are, no second copy.
         for (var at = 0; at < whole; at += inSize) {
           final packet = Uint8List.sublistView(bytes, at, at + inSize);
-          final result = mapper(packet);
+          final result = mapper(packet, index++);
           if (!identical(result, packet)) bytes.setRange(at, at + inSize, result);
         }
         mapped = Uint8List.sublistView(bytes, 0, whole);
       } else {
         final out = BytesBuilder(copy: false);
         for (var at = 0; at < whole; at += inSize) {
-          out.add(mapper(Uint8List.sublistView(bytes, at, at + inSize)));
+          out.add(mapper(Uint8List.sublistView(bytes, at, at + inSize), index++));
         }
         mapped = out.takeBytes();
       }
@@ -137,8 +173,9 @@ class PacketMappedSource implements MovieByteSource {
   }
 }
 
-/// The 188-byte MPEG-TS packet of a 192-byte M2TS packet.
-Uint8List m2tsToTs(Uint8List packet) => Uint8List.sublistView(packet, 4);
+/// The 188-byte MPEG-TS packet of a 192-byte M2TS packet ([index] unused -
+/// a [PacketMappedSource.map]).
+Uint8List m2tsToTs(Uint8List packet, [int index = 0]) => Uint8List.sublistView(packet, 4);
 
 /// Whether [head] (a file's start) is M2TS: sync bytes 4 bytes into
 /// every 192-byte packet.

@@ -1626,6 +1626,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get miscRemoteKeysBackCancels => 'Back cancels.';
 
   @override
+  String get miscGuideKeyTitle => 'Guide button';
+
+  @override
+  String get miscGuideKeyIntro =>
+      'In Home System the Guide (EPG) button opens TV\'s guide. In other apps:';
+
+  @override
+  String get miscGuideKeyGuide => 'Open Home System\'s TV guide';
+
+  @override
+  String get miscGuideKeyGuideHint =>
+      'Home System comes to the front with the guide.';
+
+  @override
+  String get miscGuideKeyBlocked => 'Do nothing (button blocked)';
+
+  @override
+  String get miscGuideKeyBlockedHint =>
+      'The TV set\'s own guide no longer opens.';
+
+  @override
+  String get miscGuideKeyDevice => 'As the device does it';
+
+  @override
+  String get miscGuideKeyDeviceHint =>
+      'Not caught - the TV set opens its own guide, for example, even over Home System.';
+
+  @override
+  String get miscGuideKeyNeedsService =>
+      'This needs the “Home System: Home key” service running (System settings → Home button) - without it the device decides.';
+
+  @override
   String get miscActionChannelList => 'Channel list (TV)';
 
   @override
@@ -2095,6 +2127,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get moviesDvdNote => 'DVD without menus and without DVD subtitles';
+
+  @override
+  String get moviesDvdMenu => 'DVD menu';
+
+  @override
+  String get moviesDvdMenuHint => 'DVD menu: choose with ◀ ▲ ▼ ▶, OK confirms';
+
+  @override
+  String get moviesDvdNoMenu => 'This DVD has no menu.';
 
   @override
   String get moviesAdminPart => 'Films switched on';

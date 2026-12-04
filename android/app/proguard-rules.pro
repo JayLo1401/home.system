@@ -18,3 +18,8 @@
 # call these classes over JNI (FindClass / GetMethodID with literal names),
 # which R8 cannot see.
 -keep class com.alexmercerind.** { *; }
+
+# libVLC (DVD images with menus, VlcPlayerPlugin.kt): its native code calls
+# back into these classes over JNI with literal names.
+-keep class org.videolan.libvlc.** { *; }
+-keep interface org.videolan.libvlc.** { *; }

@@ -24,6 +24,7 @@ import 'iptv_providers.dart';
 import 'tv_channel_info.dart';
 import 'tv_channel_move.dart';
 import 'tv_epg_screen.dart';
+import 'tv_guide_key.dart' show tvGuideRequestProvider;
 import 'tv_guide_screen.dart';
 import 'tv_player.dart';
 import 'tv_programme_actions.dart';
@@ -56,10 +57,14 @@ import 'tv_widgets.dart';
 /// receiver's channels pause and rewind instead (TvTimeshiftPlayer.handleKey);
 /// ⏺ records the programme on air by the receiver.
 class TvScreen extends ConsumerStatefulWidget {
-  const TvScreen({super.key, this.startServiceRef});
+  const TvScreen({super.key, this.startServiceRef, this.openGuide = false});
 
   /// Start with this receiver channel (a reminder) instead of the last one.
   final String? startServiceRef;
+
+  /// Opened by the remote's Guide key (tv_guide_key.dart): the programme
+  /// guide shows over the picture right away, at the channel about to start.
+  final bool openGuide;
 
   @override
   ConsumerState<TvScreen> createState() => _TvScreenState();
@@ -298,10 +303,42 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     if (config == null || iptv == null) return; // the listeners in build call again
     _started = true;
     try {
-      await _startFirst(config, iptv);
+      final first = _startFirst(config, iptv);
+      if (widget.openGuide) unawaited(_openGuideOnStart(config));
+      await first;
     } finally {
       if (mounted && _opening) setState(() => _opening = false);
     }
+  }
+
+  /// Opened by the Guide key: the programme guide at once, at the channel
+  /// about to start (the fixed start channel or the last one) - it doesn't
+  /// wait for the picture. Internet-TV alone has none (a note says so).
+  Future<void> _openGuideOnStart(Enigma2Config config) async {
+    try {
+      if (!config.configured) {
+        _showNote(context.l10n.iptvNoGuide);
+        return;
+      }
+      final repo = ref.read(settingsRepositoryProvider);
+      final wanted = await repo.getTvStartChannel() ?? await repo.getTvLastChannel();
+      final channels = await ref.read(tvChannelsProvider.future);
+      if (!mounted || _ended) return;
+      await _openGuide(channels.where((c) => c.ref == wanted).firstOrNull ?? _current ?? channels.firstOrNull);
+    } catch (e) {
+      debugPrint('TV: guide on start: $e');
+    }
+  }
+
+  /// The Guide key elsewhere in Home System while TV is open (a page over it
+  /// that doesn't use the key): back to the picture, the programme guide over
+  /// it.
+  Future<void> _guideFromKey() async {
+    if (!mounted || _ended) return;
+    final route = ModalRoute.of(context);
+    if (route != null) Navigator.of(context).popUntil((r) => r == route);
+    _hideList(info: false);
+    await _openGuide(_current);
   }
 
   Future<void> _startFirst(Enigma2Config config, IptvState iptv) async {
@@ -1318,6 +1355,7 @@ class _TvScreenState extends ConsumerState<TvScreen> {
     ref.listen(tvZapRequestProvider, (_, request) {
       if (request != null) unawaited(_zapTo(request.$1));
     });
+    ref.listen(tvGuideRequestProvider, (_, _) => unawaited(_guideFromKey()));
     // Set up (or changed) while TV is open: start with it.
     ref.listen(enigma2ConfigProvider, (previous, next) {
       if (next == null) return;

@@ -68,6 +68,25 @@ class HomeButtonStatus {
   final bool redirect;
 }
 
+/// What the remote's Guide key does while another app is in front - caught
+/// by HomeButtonService, which gives it to Home System while that is in
+/// front (except with [device]).
+enum GuideKeyMode {
+  /// Home System opens with TV's programme guide.
+  guide('epg'),
+
+  /// Nothing happens (the TCL would open its own TV app's guide).
+  blocked('block'),
+
+  /// Not caught: the device does what it does with it - also over Home System.
+  device('system');
+
+  const GuideKeyMode(this.native);
+
+  /// The name HomeButtonService keeps it under.
+  final String native;
+}
+
 /// The device side of Home System's launcher on Android (LauncherPlugin.kt):
 /// installed apps, starting them, icon packs and the Home key. The launcher
 /// itself (Radio, TV) is there on every platform; elsewhere
@@ -116,8 +135,15 @@ class LauncherService {
   /// The Home key was pressed while the app runs.
   Stream<void> get showRequests => _showRequests.stream;
 
+  final _guideRequests = StreamController<void>.broadcast();
+
+  /// The Guide key in another app brought Home System to the front
+  /// (HomeButtonService) - [takeGuideRequest] says whether it's still to do.
+  Stream<void> get guideRequests => _guideRequests.stream;
+
   Future<dynamic> _onCall(MethodCall call) async {
     if (call.method == 'showLauncher') _showRequests.add(null);
+    if (call.method == 'openGuide') _guideRequests.add(null);
   }
 
   Future<T?> _invoke<T>(String method, [Map<String, Object?>? args]) async {
@@ -135,6 +161,22 @@ class LauncherService {
   /// Whether the app was started by the Home key (shown with the launcher
   /// then, whatever the start setting says). Answers true only once.
   Future<bool> takeLaunchRequest() async => await _invoke<bool>('takeLaunchRequest') ?? false;
+
+  /// Whether the Guide key in another app asked for TV's programme guide
+  /// (a cold start by it, or [guideRequests]). Answers true only once.
+  Future<bool> takeGuideRequest() async => await _invoke<bool>('takeGuideRequest') ?? false;
+
+  /// What the Guide key does in other apps (HomeButtonService).
+  Future<GuideKeyMode> guideKeyMode() async {
+    final name = await _invoke<String>('guideKeyMode');
+    return GuideKeyMode.values.where((m) => m.native == name).firstOrNull ?? GuideKeyMode.guide;
+  }
+
+  Future<void> setGuideKeyMode(GuideKeyMode mode) => _invoke<void>('setGuideKeyMode', {'mode': mode.native});
+
+  /// TV switched on or off (Einstellungen → Teile): without it other apps
+  /// keep their Guide key.
+  Future<void> setGuideKeyTv(bool enabled) => _invoke<void>('setGuideKeyTv', {'enabled': enabled});
 
   Future<List<InstalledApp>> listApps() async {
     if (_windows) return _win.list();

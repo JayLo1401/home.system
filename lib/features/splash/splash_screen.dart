@@ -12,6 +12,7 @@ import '../home/home_screen.dart';
 import '../launcher/launcher_navigation.dart';
 import '../launcher/launcher_providers.dart';
 import '../setup/setup_wizard_screen.dart';
+import '../tv/tv_guide_key.dart' show homeSystemStarted;
 import '../tv/tv_screen.dart';
 
 /// The start screen right after Android's launch screen (launch_background.xml,
@@ -57,9 +58,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
     final settings = ref.read(settingsRepositoryProvider);
     // A fresh installation gets the setup wizard first.
     final configured = await settings.isConfigured();
-    // The Home key (Android) asks for the launcher, whatever the setting.
-    final requested = await ref.read(launcherServiceProvider).takeLaunchRequest();
-    var start = requested ? StartScreen.launcher : await settings.getStartScreen();
+    // The Home key (Android) asks for the launcher, whatever the setting -
+    // the Guide key in another app for TV's programme guide.
+    final launcher = ref.read(launcherServiceProvider);
+    final requested = await launcher.takeLaunchRequest();
+    final guide = await launcher.takeGuideRequest();
+    var start = guide ? StartScreen.tv : (requested ? StartScreen.launcher : await settings.getStartScreen());
     // A part that is switched off can't be the start.
     if (start == StartScreen.radio && !await settings.getRadioEnabled()) start = StartScreen.launcher;
     if (start == StartScreen.tv && !await settings.getTvEnabled()) start = StartScreen.launcher;
@@ -73,11 +77,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
     if (!configured) {
       nav.pushReplacement(MaterialPageRoute(
         // The wizard's own ref - this screen is gone by then.
-        builder: (_) => SetupWizardScreen(onFinished: (wizardRef) => _openApp(nav, wizardRef, StartScreen.launcher)),
+        builder: (_) => SetupWizardScreen(onFinished: (wizardRef) {
+          homeSystemStarted = true;
+          _openApp(nav, wizardRef, StartScreen.launcher);
+        }),
       ));
       return;
     }
-    _openApp(nav, ref, start);
+    homeSystemStarted = true;
+    _openApp(nav, ref, start, guide: guide);
     if (start == StartScreen.app) _startOtherApp(startApp);
   }
 
@@ -91,13 +99,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
     }
   }
 
-  /// Radio's screen as the base, Home (and TV) over it as [start] says.
-  static void _openApp(NavigatorState nav, WidgetRef ref, StartScreen start) {
+  /// Radio's screen as the base, Home (and TV) over it as [start] says -
+  /// TV with its programme guide when the Guide key started the app.
+  static void _openApp(NavigatorState nav, WidgetRef ref, StartScreen start, {bool guide = false}) {
     nav.pushReplacement(MaterialPageRoute(builder: (_) => const HomeScreen()));
     if (start == StartScreen.radio) return;
     showLauncher(ref);
     // TV / the Haussteuerung on top of the launcher - Back leads there.
-    if (start == StartScreen.tv) nav.push(MaterialPageRoute(builder: (_) => const TvScreen()));
+    if (start == StartScreen.tv) nav.push(MaterialPageRoute(builder: (_) => TvScreen(openGuide: guide)));
     if (start == StartScreen.dashboard) nav.push(MaterialPageRoute(builder: (_) => const DashboardScreen()));
   }
 

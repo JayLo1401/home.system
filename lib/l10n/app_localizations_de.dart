@@ -1626,6 +1626,38 @@ class AppLocalizationsDe extends AppLocalizations {
   String get miscRemoteKeysBackCancels => 'Zurück bricht ab.';
 
   @override
+  String get miscGuideKeyTitle => 'Guide-Taste';
+
+  @override
+  String get miscGuideKeyIntro =>
+      'In Home System öffnet die Guide-Taste (EPG) den Programmführer von TV. In anderen Apps:';
+
+  @override
+  String get miscGuideKeyGuide => 'Programmführer von Home System öffnen';
+
+  @override
+  String get miscGuideKeyGuideHint =>
+      'Home System kommt mit dem Programmführer nach vorne.';
+
+  @override
+  String get miscGuideKeyBlocked => 'Nichts tun (Taste gesperrt)';
+
+  @override
+  String get miscGuideKeyBlockedHint =>
+      'Der eigene Programmführer des Fernsehers geht nicht mehr auf.';
+
+  @override
+  String get miscGuideKeyDevice => 'Wie das Gerät es vorsieht';
+
+  @override
+  String get miscGuideKeyDeviceHint =>
+      'Nicht abgefangen - der Fernseher öffnet z. B. seinen eigenen Programmführer, auch über Home System.';
+
+  @override
+  String get miscGuideKeyNeedsService =>
+      'Dafür muss der Dienst „Home System: Home-Taste“ laufen (System-Einstellungen → Home-Taste) - ohne ihn entscheidet das Gerät.';
+
+  @override
   String get miscActionChannelList => 'Senderliste (TV)';
 
   @override
@@ -2097,6 +2129,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get moviesDvdNote => 'DVD ohne Menü und ohne DVD-Untertitel';
+
+  @override
+  String get moviesDvdMenu => 'DVD-Menü';
+
+  @override
+  String get moviesDvdMenuHint => 'DVD-Menü: mit ◀ ▲ ▼ ▶ wählen, OK bestätigt';
+
+  @override
+  String get moviesDvdNoMenu => 'Diese DVD hat kein Menü.';
 
   @override
   String get moviesAdminPart => 'Filme eingeschaltet';

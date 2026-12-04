@@ -25,7 +25,8 @@ import 'tv_widgets.dart';
 /// above/below at the same time, channel +/- (page up/down) a page of
 /// channels, ⏪/⏩ three hours, OK the programme's info (one on now: OK
 /// again switches to the channel), the channel list key switches at once,
-/// the options key lists all programmes of the channel, Back closes. The
+/// the options key lists all programmes of the channel, Back (or the guide
+/// key again) closes. The
 /// mouse: a click marks a programme, a second one shows its info, the wheel
 /// moves through the channels.
 ///
@@ -294,6 +295,9 @@ class _TvGuideScreenState extends ConsumerState<TvGuideScreen> {
       _pick();
     } else if (event is KeyDownEvent && keys.matches(RemoteAction.options, key)) {
       unawaited(_openChannelList());
+    } else if (event is KeyDownEvent && keys.matches(RemoteAction.guide, key)) {
+      // The key that opened it closes it again, as on a TV set.
+      unawaited(Navigator.of(context).maybePop());
     } else {
       return KeyEventResult.ignored;
     }

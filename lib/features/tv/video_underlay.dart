@@ -6,14 +6,19 @@ import 'package:flutter/widgets.dart';
 /// (video_player_android's VideoUnderlay.kt) - this punches a see-through hole where it goes and
 /// tells Android the place. Instead of a platform view, which made Flutter compose every frame
 /// of the UI over Android's main thread (the channel list over a TV picture crawled).
+/// [channel]: whose picture - video_player's, or libVLC's for DVD images (VlcPlayerPlugin.kt).
 class VideoUnderlay extends LeafRenderObjectWidget {
-  const VideoUnderlay({super.key, required this.playerId});
+  const VideoUnderlay({super.key, required this.playerId, this.channel = videoPlayerChannel});
+
+  /// video_player_android's VideoUnderlay.kt.
+  static const videoPlayerChannel = 'home_system/video_underlay';
 
   final int playerId;
+  final String channel;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderVideoUnderlay(playerId, View.of(context).devicePixelRatio);
+      _RenderVideoUnderlay(playerId, View.of(context).devicePixelRatio, MethodChannel(channel));
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
@@ -24,9 +29,9 @@ class VideoUnderlay extends LeafRenderObjectWidget {
 }
 
 class _RenderVideoUnderlay extends RenderBox {
-  _RenderVideoUnderlay(this._playerId, this.pixelRatio);
+  _RenderVideoUnderlay(this._playerId, this.pixelRatio, this._channel);
 
-  static const _channel = MethodChannel('home_system/video_underlay');
+  final MethodChannel _channel;
 
   int _playerId;
   double pixelRatio;
@@ -64,12 +69,14 @@ class _RenderVideoUnderlay extends RenderBox {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       _scheduled = false;
       if (!attached || !hasSize) return;
-      final topLeft = localToGlobal(Offset.zero) * pixelRatio;
-      final rect = Rect.fromLTWH(
-        topLeft.dx.roundToDouble(),
-        topLeft.dy.roundToDouble(),
-        (size.width * pixelRatio).roundToDouble(),
-        (size.height * pixelRatio).roundToDouble(),
+      // Through every transform up to the screen - the app's UI size setting scales the
+      // whole UI (app.dart's _UiScaleWrapper): the place's own size alone is too big then.
+      final onScreen = MatrixUtils.transformRect(getTransformTo(null), Offset.zero & size);
+      final rect = Rect.fromLTRB(
+        (onScreen.left * pixelRatio).roundToDouble(),
+        (onScreen.top * pixelRatio).roundToDouble(),
+        (onScreen.right * pixelRatio).roundToDouble(),
+        (onScreen.bottom * pixelRatio).roundToDouble(),
       );
       if (rect == _sent) return;
       _sent = rect;
@@ -89,7 +96,7 @@ class _RenderVideoUnderlay extends RenderBox {
     _invoke('hide', {'playerId': _playerId});
   }
 
-  static void _invoke(String method, Map<String, Object> args) {
+  void _invoke(String method, Map<String, Object> args) {
     _channel.invokeMethod<Object?>(method, args).catchError((Object e) {
       debugPrint('Video underlay $method: $e');
       return null;

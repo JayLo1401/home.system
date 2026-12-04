@@ -15,6 +15,7 @@ import '../../data/services/movie_library.dart';
 import '../../data/services/movie_resume_store.dart';
 import '../../data/services/movie_source.dart';
 import '../../data/services/movie_stream_isolate.dart';
+import '../../data/services/movie_stream_server.dart' show movieMimeType;
 import '../../data/services/nas_service.dart';
 import '../../l10n/l10n.dart';
 import '../tv/tv_player.dart' show TvAudioTrack, audioDetails, audioTrackName;
@@ -62,7 +63,8 @@ Duration movieJumpTarget(Duration position, int direction, List<Duration> chapte
 ///
 /// Remote: OK / ⏯ pause, ◀ ▶ seek (pressed again and again or held: faster),
 /// ▲ ▼ chapters (DVD) or ±5 minutes, ☰ (options key) sound track and
-/// subtitles, Back stops.
+/// subtitles, Back stops. A DVD image plays with libVLC on Android, with
+/// its menus: in one the D-pad and OK choose, ☰ goes back to it.
 class MoviePlayerScreen extends ConsumerStatefulWidget {
   const MoviePlayerScreen({super.key, required this.movie, required this.config, this.directUri});
 
@@ -105,14 +107,27 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
   String? _subtitlePath;
   List<Caption> _captions = const [];
 
-  /// The player the film plays with now - ExoPlayer first on Android,
-  /// libmpv if it can't (see firstMovieEngine, movieFallsBackToMpv).
+  /// The player the film plays with now - ExoPlayer first on Android
+  /// (libVLC for a DVD image), the next one if it can't (see
+  /// firstMovieEngine, movieFallbackEngine).
   MovieEngine _engine = MovieEngine.mpv;
 
-  /// Handing the film from ExoPlayer to libmpv.
+  /// Handing the film to the next player.
   bool _switchingEngine = false;
 
+  /// ExoPlayer can play a sound track of the DVD (not only DTS / LPCM).
+  bool _exoAudio = true;
+
+  /// libVLC: the film's place while it plays (a DVD's menu and extras have
+  /// their own times) - to tell a film watched to its end.
+  Duration? _filmAt;
+  Duration? _filmLength;
+
+  /// The user went to the DVD's menu (see _watchDvdTitle).
+  bool _userMenu = false;
+
   bool get _exo => _engine == MovieEngine.exoPlayer;
+  bool get _vlc => _engine == MovieEngine.vlc;
 
   @override
   void initState() {
@@ -157,22 +172,15 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
         if (choice == null) return _close();
         if (choice) start = resume;
       }
+      _exoAudio = !prepared.isDvdStream || prepared.dvdAudio.isEmpty || prepared.playableAudio(exoPlayer: true).isNotEmpty;
       _engine = firstMovieEngine(
         android: MoviePlayer.isAndroid,
         extension: fileExtension(widget.movie.path),
-        exoPlayableAudio: !prepared.isDvdStream ||
-            prepared.dvdAudio.isEmpty ||
-            prepared.playableAudio(exoPlayer: true).isNotEmpty,
+        exoPlayableAudio: _exoAudio,
+        dvdImage: prepared.discImage != null,
       );
       _dvdAudio = prepared.defaultAudio(exoPlayer: _exo, language: _language);
-      final server = await MovieStream.start(
-        prepared.specFor(audio: _dvdAudio, exoPlayer: _exo),
-        config: widget.config,
-        client: _client,
-        name: prepared.name,
-        mime: prepared.mime,
-        locale: _language,
-      );
+      final server = await _startStream(prepared);
       if (!mounted) {
         unawaited(server.close());
         return;
@@ -213,6 +221,27 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
 
   String get _language => Localizations.localeOf(context).languageCode;
 
+  /// The stream server for [_engine]: libVLC gets the DVD image as it is,
+  /// the others the film made ready for them.
+  Future<MovieStream> _startStream(PreparedMovie prepared) {
+    final image = _vlc ? prepared.discImageSpec : null;
+    return MovieStream.start(
+      image ?? prepared.specFor(audio: _dvdAudio, exoPlayer: _exo),
+      config: widget.config,
+      client: _client,
+      name: image != null ? 'movie.iso' : prepared.name,
+      mime: image != null ? movieMimeType('iso') : prepared.mime,
+      locale: _language,
+    );
+  }
+
+  /// Who takes the film on after [engine] - null: nobody, the error shows.
+  MovieEngine? _nextEngine(MovieEngine engine) {
+    final next = movieFallbackEngine(engine);
+    // Only DTS / LPCM sound: past ExoPlayer straight to libmpv.
+    return next == MovieEngine.exoPlayer && !_exoAudio ? MovieEngine.mpv : next;
+  }
+
   void _fail(Object e) {
     final message = switch (e) {
       MovieException(:final message) => message,
@@ -234,28 +263,32 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
       _opening = true;
     });
     player.state.addListener(_onState);
+    final next = _nextEngine(player.engine);
     try {
-      // ExoPlayer gets less time: libmpv may still come after it.
+      // Less time if another player may still come after this one.
       await player.open(
         start: start,
-        timeout: movieFallsBackToMpv(player.engine) ? const Duration(seconds: 30) : const Duration(seconds: 45),
+        timeout: next != null ? const Duration(seconds: 30) : const Duration(seconds: 45),
+        // libVLC's DVD starts with its menu or a trailer - a length of its own.
+        expectedLength: player.hasDvdMenu ? null : _prepared?.dvd?.duration,
       );
     } catch (e) {
       if (!mounted || _player != player) return;
-      if (!movieFallsBackToMpv(player.engine)) rethrow;
-      debugPrint('MoviePlayerScreen: ExoPlayer failed ($e) - libmpv');
-      return _fallBackToMpv(start);
+      if (next == null) rethrow;
+      debugPrint('MoviePlayerScreen: ${player.engine.name} failed ($e) - ${next.name}');
+      return _fallBack(next, start);
     }
     if (!mounted || _player != player) return;
     setState(() => _opening = false);
     _showOsd();
   }
 
-  /// ExoPlayer couldn't open or play the film (unknown container, no
-  /// decoder for its picture, an error while playing): libmpv takes it on
-  /// at [position] - the stream server hands it the bytes as they are on
-  /// the NAS (no ExoPlayer preparation of DVD sound or M2TS).
-  Future<void> _fallBackToMpv(Duration position) async {
+  /// The player couldn't open or play the film (unknown container, no
+  /// decoder for its picture, an error while playing): [next] takes it on
+  /// at [position]. libVLC → ExoPlayer: the DVD image's film alone, made
+  /// ready for ExoPlayer; ExoPlayer → libmpv: the bytes as they are on the
+  /// NAS (no ExoPlayer preparation of DVD sound or M2TS).
+  Future<void> _fallBack(MovieEngine next, Duration position) async {
     final old = _player;
     final server = _server;
     final prepared = _prepared;
@@ -264,14 +297,28 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
     _switchingEngine = true;
     try {
       old.state.removeListener(_onState);
+      final fromImage = old.engine == MovieEngine.vlc;
       setState(() {
         _player = null;
         _opening = true;
-        _engine = MovieEngine.mpv;
+        _engine = next;
       });
       await old.dispose();
       if (!mounted) return;
-      if (!direct) await server!.replace(prepared!.specFor(audio: _dvdAudio, exoPlayer: false));
+      if (!direct && fromImage) {
+        // From the whole image to the film alone: a stream server of its own.
+        _dvdAudio = prepared!.defaultAudio(exoPlayer: _exo, language: _language);
+        _server = null;
+        unawaited(server!.close());
+        final film = await _startStream(prepared);
+        if (!mounted) {
+          unawaited(film.close());
+          return;
+        }
+        _server = film;
+      } else if (!direct) {
+        await server!.replace(prepared!.specFor(audio: _dvdAudio, exoPlayer: _exo));
+      }
       if (!mounted) return;
       await _openPlayer(position);
     } finally {
@@ -284,9 +331,11 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
     if (player == null || !mounted) return;
     final s = player.state.value;
     if (s.error != null && _error == null) {
-      if (movieFallsBackToMpv(player.engine)) {
-        final position = s.position;
-        unawaited(_fallBackToMpv(position).catchError((Object e) {
+      final next = _nextEngine(player.engine);
+      if (next != null) {
+        // A DVD's menu or extra: the film from its start.
+        final position = s.menu || !s.mainTitle ? Duration.zero : s.position;
+        unawaited(_fallBack(next, position).catchError((Object e) {
           if (mounted) _fail(e);
         }));
         return;
@@ -294,6 +343,7 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
       _fail(context.l10n.moviesErrorPlay(s.error!));
       return;
     }
+    if (player.hasDvdMenu) _watchDvdTitle(s);
     if (s.completed && !_closing) {
       // Watched to the end: next time from the start.
       _closing = true;
@@ -305,9 +355,30 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
     if (!s.playing && !_osd) setState(() => _osd = true);
   }
 
+  /// libVLC: the DVD went from the film into its menu (or an extra) by
+  /// itself near the film's end - watched, next time from the start.
+  void _watchDvdTitle(MoviePlaybackState s) {
+    if (!s.menu && s.mainTitle) {
+      if (s.duration > Duration.zero) {
+        _filmAt = s.position;
+        _filmLength = s.duration;
+      }
+      return;
+    }
+    final at = _filmAt;
+    final length = _filmLength;
+    _filmAt = null;
+    if (at != null && length != null && !_userMenu && at > length * 0.9) {
+      unawaited(_resume.forget(widget.movie.path));
+    }
+    _userMenu = false;
+  }
+
   Future<void> _savePosition(MoviePlayer player) async {
     if (_closing && player.state.value.completed) return;
     final s = player.state.value;
+    // A DVD's menu, trailer or extra: not the film's place.
+    if (s.menu || !s.mainTitle) return;
     if (s.duration <= Duration.zero && s.position <= Duration.zero) return;
     await _resume.save(widget.movie.path, s.position, s.duration);
   }
@@ -375,6 +446,15 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
       return _okKeys.contains(key) ? KeyEventResult.handled : KeyEventResult.ignored;
     }
     final repeat = event is KeyRepeatEvent;
+    if (player.hasDvdMenu && player.state.value.menu) {
+      final step = _dvdStep(key);
+      if (step != null) {
+        // Held keys don't run through the menu.
+        if (!repeat) unawaited(player.navigate(step));
+        _showOsd();
+        return KeyEventResult.handled;
+      }
+    }
     if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.mediaRewind) {
       _seekBy(-1);
       return KeyEventResult.handled;
@@ -423,6 +503,22 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
     return KeyEventResult.ignored;
   }
 
+  /// A step in a DVD's menu for [key] - null: the key does what it does
+  /// in the film.
+  DvdNavigation? _dvdStep(LogicalKeyboardKey key) {
+    if (key == LogicalKeyboardKey.arrowUp) return DvdNavigation.up;
+    if (key == LogicalKeyboardKey.arrowDown) return DvdNavigation.down;
+    if (key == LogicalKeyboardKey.arrowLeft) return DvdNavigation.left;
+    if (key == LogicalKeyboardKey.arrowRight) return DvdNavigation.right;
+    if (key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.gameButtonA) {
+      return DvdNavigation.activate;
+    }
+    return null;
+  }
+
   void _togglePlay() {
     final player = _player;
     if (player == null) return;
@@ -455,6 +551,13 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
   void _jump(int direction) {
     _seekPresses = 0;
     _seekDirection = 0;
+    final player = _player;
+    if (player != null && player.hasDvdMenu) {
+      // libVLC knows the DVD's chapters of every title.
+      unawaited(player.chapter(direction));
+      _showOsd();
+      return;
+    }
     _setSeekTarget(movieJumpTarget(_position, direction, _prepared?.dvd?.chapters ?? const []));
   }
 
@@ -500,14 +603,17 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
   Future<void> _openOptions() async {
     final player = _player;
     if (player == null) return;
-    final dvd = _prepared?.isDvdStream ?? false;
+    // libVLC has the DVD's own tracks; ExoPlayer and libmpv get one at a time.
+    final vlc = player.hasDvdMenu;
+    final dvd = !vlc && (_prepared?.isDvdStream ?? false);
     final tracks = dvd ? _dvdTracks() : await player.audioTracks();
-    if (!mounted) return;
+    final dvdSubtitles = vlc ? await player.subtitleTracks() : const <TvAudioTrack>[];
+    if (!mounted || _player != player) return;
     final subtitles = widget.movie.subtitles;
     final choice = await showDialog<String>(
       context: context,
       builder: (context) {
-        Widget row({required String label, String? details, required bool selected, required String value}) => TvRow(
+        Widget row({required String label, String? details, required bool selected, required String value, IconData? icon}) => TvRow(
               autofocus: selected,
               selected: selected,
               onTap: () => Navigator.of(context).pop(value),
@@ -515,7 +621,7 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 child: Row(
                   children: [
-                    Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                    Icon(icon ?? (selected ? Icons.radio_button_checked : Icons.radio_button_off),
                         color: selected ? brandGreen : Colors.white54),
                     const SizedBox(width: 14),
                     Flexible(child: Text(label, style: const TextStyle(fontSize: 18))),
@@ -534,6 +640,7 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
         return SimpleDialog(
           title: Text(context.l10n.moviesOptions),
           children: [
+            if (vlc) row(label: context.l10n.moviesDvdMenu, selected: false, value: 'm', icon: Icons.menu_book_outlined),
             heading(context.l10n.moviesAudio),
             if (tracks.length < 2)
               Padding(
@@ -545,6 +652,11 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
               )
             else
               for (final t in tracks) row(label: t.label, details: t.details, selected: t.selected, value: 'a:${t.id}'),
+            if (dvdSubtitles.isNotEmpty) ...[
+              heading(context.l10n.moviesSubtitles),
+              row(label: context.l10n.moviesSubtitlesOff, selected: !dvdSubtitles.any((t) => t.selected), value: 'v:'),
+              for (final t in dvdSubtitles) row(label: t.label, selected: t.selected, value: 'v:${t.id}'),
+            ],
             if (subtitles.isNotEmpty) ...[
               heading(context.l10n.moviesSubtitles),
               row(label: context.l10n.moviesSubtitlesOff, selected: _subtitlePath == null, value: 's:'),
@@ -556,7 +668,18 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
       },
     );
     if (choice == null || !mounted || _player != player) return;
-    if (choice.startsWith('a:')) {
+    if (choice == 'm') {
+      await _savePosition(player);
+      _userMenu = true;
+      if (!await player.openDvdMenu() && mounted) {
+        _userMenu = false;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.moviesDvdNoMenu)));
+      }
+      return;
+    }
+    if (choice.startsWith('v:')) {
+      await player.selectSubtitle(choice.length > 2 ? choice.substring(2) : null);
+    } else if (choice.startsWith('a:')) {
       final id = choice.substring(2);
       if (dvd) {
         final stream = _prepared!.dvdAudio.where((a) => a.id == id).firstOrNull;
@@ -684,15 +807,21 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
                       fit: StackFit.expand,
                       children: [
                         if (s.buffering) const Center(child: CircularProgressIndicator()),
-                        AnimatedOpacity(
+                        if (s.menu)
+                          // A DVD's menu: the whole picture is the DVD's - only a hint.
+                          _DvdMenuHint(visible: _osd)
+                        else
+                          AnimatedOpacity(
                           opacity: _osd || !s.playing || _seekTarget != null ? 1 : 0,
                           duration: const Duration(milliseconds: 250),
                           child: _Osd(
                             title: widget.movie.title,
                             state: s,
                             seekTarget: _seekTarget,
-                            chapters: _prepared?.dvd?.chapters ?? const [],
-                            dvd: _prepared?.isDvdStream ?? false,
+                            // libVLC: the DVD's own chapters (▲ ▼), not the IFO's.
+                            chapters: player.hasDvdMenu ? const [] : _prepared?.dvd?.chapters ?? const [],
+                            chapterKeys: player.hasDvdMenu,
+                            dvd: !player.hasDvdMenu && (_prepared?.isDvdStream ?? false),
                             onRewind: () => _seekBy(-1),
                             onPlayPause: _togglePlay,
                             onForward: () => _seekBy(1),
@@ -705,6 +834,31 @@ class _MoviePlayerScreenState extends ConsumerState<MoviePlayerScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// In a DVD's menu: which keys steer it - at the top, fading out with the
+/// on-screen display.
+class _DvdMenuHint extends StatelessWidget {
+  const _DvdMenuHint({required this.visible});
+
+  final bool visible;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: AnimatedOpacity(
+        opacity: visible ? 1 : 0,
+        duration: const Duration(milliseconds: 250),
+        child: Container(
+          margin: const EdgeInsets.only(top: 28),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+          decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(14)),
+          child: Text(context.l10n.moviesDvdMenuHint, style: const TextStyle(fontSize: 17, color: Colors.white70)),
         ),
       ),
     );
@@ -809,6 +963,7 @@ class _Osd extends ConsumerWidget {
     required this.state,
     required this.seekTarget,
     required this.chapters,
+    this.chapterKeys = false,
     required this.dvd,
     required this.onRewind,
     required this.onPlayPause,
@@ -820,6 +975,9 @@ class _Osd extends ConsumerWidget {
   final MoviePlaybackState state;
   final Duration? seekTarget;
   final List<Duration> chapters;
+
+  /// ▲ ▼ jump by the player's own chapters (libVLC's DVD).
+  final bool chapterKeys;
   final bool dvd;
   final VoidCallback onRewind;
   final VoidCallback onPlayPause;
@@ -837,7 +995,7 @@ class _Osd extends ConsumerWidget {
     }
     final keys = ref.watch(remoteKeysProvider);
     final hint = context.l10n.moviesKeyHint(
-      chapters.length > 1 ? context.l10n.moviesJumpChapters : context.l10n.moviesJumpMinutes,
+      chapters.length > 1 || chapterKeys ? context.l10n.moviesJumpChapters : context.l10n.moviesJumpMinutes,
       remoteKeyHint(keys, RemoteAction.options),
     );
     final delta = seekTarget == null ? null : seekTarget! - state.position;

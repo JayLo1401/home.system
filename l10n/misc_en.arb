@@ -36,6 +36,16 @@
   "miscRemoteKeysPressNow": "Press the button now …",
   "miscRemoteKeysBackCancels": "Back cancels.",
 
+  "miscGuideKeyTitle": "Guide button",
+  "miscGuideKeyIntro": "In Home System the Guide (EPG) button opens TV's guide. In other apps:",
+  "miscGuideKeyGuide": "Open Home System's TV guide",
+  "miscGuideKeyGuideHint": "Home System comes to the front with the guide.",
+  "miscGuideKeyBlocked": "Do nothing (button blocked)",
+  "miscGuideKeyBlockedHint": "The TV set's own guide no longer opens.",
+  "miscGuideKeyDevice": "As the device does it",
+  "miscGuideKeyDeviceHint": "Not caught - the TV set opens its own guide, for example, even over Home System.",
+  "miscGuideKeyNeedsService": "This needs the “Home System: Home key” service running (System settings → Home button) - without it the device decides.",
+
   "miscActionChannelList": "Channel list (TV)",
   "miscActionGuide": "Program guide (TV)",
   "miscActionOptions": "Options (tile on Home, TV)",

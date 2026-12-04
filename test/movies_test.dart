@@ -81,6 +81,118 @@ void main() {
       ]);
       expect(info.chapters, [Duration.zero, const Duration(minutes: 10), const Duration(minutes: 60)]);
       expect(parseVtsIfo(Uint8List(4096)), isNull);
+      // The cells it plays: where they lie, VOB, the IFO's timestamp break.
+      expect(info.cells.map((c) => (c.firstSector, c.lastVobuSector, c.lastSector, c.vobId, c.stcDiscontinuity, c.ticks)), [
+        (0, 90, 99, 1, false, 10 * 60 * 90000),
+        (100, 190, 199, 1, false, 20 * 60 * 90000),
+        (200, 290, 299, 2, true, 30 * 60 * 90000),
+        (300, 390, 399, 2, false, 30 * 60 * 90000),
+      ]);
+    });
+
+    test('film pieces: only what the chain plays, timestamps one run', () async {
+      // Title VOBs of 60 sectors: VOB 1 (sectors 0-19) runs from 0:00:10,
+      // VOB 2 (20-29, 40-49) starts its timestamps anew at 0:00:01; sectors
+      // 30-39 and 50-59 belong to another title.
+      final navs = <int, (int, int)>{
+        0: (10 * 90000, 15 * 90000),
+        15: (25 * 90000, 30 * 90000), // VOB 1's last VOBU ends at 0:00:30
+        20: (1 * 90000, 5 * 90000),
+        25: (5 * 90000, 9 * 90000),
+        40: (9 * 90000, 12 * 90000),
+      };
+      final reads = <int>[];
+      Future<Uint8List> readPack(int offset) async {
+        final sector = offset ~/ discPack;
+        reads.add(sector);
+        final nav = navs[sector];
+        return nav == null ? _dvdPack() : _navPack(nav.$1, nav.$2);
+      }
+
+      const second = 90000;
+      final cells = [
+        const DvdCell(firstSector: 0, lastSector: 9, ticks: 10 * second, vobId: 1),
+        const DvdCell(firstSector: 10, lastSector: 19, lastVobuSector: 15, ticks: 10 * second, vobId: 1),
+        const DvdCell(firstSector: 20, lastSector: 29, lastVobuSector: 25, ticks: 8 * second, vobId: 2, stcDiscontinuity: true),
+        // A jump in the same VOB, its timestamps go on.
+        const DvdCell(firstSector: 40, lastSector: 49, ticks: 3 * second, vobId: 2),
+        // Past the end of a cut-off copy.
+        const DvdCell(firstSector: 70, lastSector: 79, ticks: second, vobId: 2),
+      ];
+      final pieces = await planDvdPieces(cells, 60 * discPack, readPack);
+      // VOB 2 goes on where VOB 1 ended: 0:00:30 - 0:00:01.
+      expect(pieces, [
+        (start: 0, end: 20 * discPack, shift: 0),
+        (start: 20 * discPack, end: 30 * discPack, shift: 29 * second),
+        (start: 40 * discPack, end: 50 * discPack, shift: 29 * second),
+      ]);
+      // The first cell, VOB 2's first cell and the end of VOB 1, the jump
+      // and the cell before it.
+      expect(reads, [0, 20, 15, 40, 25]);
+      // Without navigation packs (every SCR 0 here): each new run goes on
+      // after the cells' playing times before it.
+      final plain = await planDvdPieces(cells, 60 * discPack, (_) async => _dvdPack());
+      expect(plain!.map((p) => p.shift), [0, 20 * second, 28 * second]);
+      // Timestamps that go on although the IFO marks a break: no shift.
+      final onward = await planDvdPieces(
+        const [
+          DvdCell(firstSector: 0, lastSector: 9, lastVobuSector: 5, ticks: 10 * second, vobId: 1),
+          DvdCell(firstSector: 10, lastSector: 19, ticks: 10 * second, vobId: 1, stcDiscontinuity: true),
+        ],
+        20 * discPack,
+        (offset) async => switch (offset ~/ discPack) {
+          0 => _navPack(0, 4 * second),
+          5 => _navPack(6 * second, 10 * second),
+          10 => _navPack(10 * second + 3000, 12 * second), // a frame off
+          _ => _dvdPack(),
+        },
+      );
+      expect(onward, [(start: 0, end: 20 * discPack, shift: 0)]);
+      expect(await planDvdPieces(const [], 60 * discPack, readPack), isNull);
+    });
+
+    test('timestamps moved: SCR, PTS and DTS, across the 33-bit wrap', () {
+      final pack = _dvdPack();
+      // A video packet with PTS and DTS.
+      final at = 14;
+      pack[at + 7] = 0xC0;
+      pack[at + 8] = 10;
+      pack.setAll(at + 9, [0x31, 0, 1, 0, 1, 0x11, 0, 1, 0, 1]);
+      final scr = dvdPackTime(pack)!;
+      final pts = [for (final t in _timestamps(pack)) t];
+      shiftDvdTimestamps(pack, 3600 * 90000 + 7);
+      expect(dvdPackTime(pack), scr + 3600 * 90000 + 7);
+      expect(_timestamps(pack), [for (final t in pts) t + 3600 * 90000 + 7]);
+      expect(pack[at + 9] >> 4, 3); // PTS prefix kept
+      expect(pack[at + 14] >> 4, 1); // DTS prefix kept
+      shiftDvdTimestamps(pack, -(3600 * 90000 + 7) - 100);
+      expect(dvdPackTime(pack), (scr - 100) & ((1 << 33) - 1));
+      expect(_timestamps(pack), [for (final t in pts) (t - 100) & ((1 << 33) - 1)]);
+      // Navigation packs: their times.
+      final nav = _navPack(123456, 234567);
+      expect((dvdPackTime(nav), dvdVobuEndTime(nav)), (123456, 234567));
+      expect(dvdVobuEndTime(_dvdPack()), isNull);
+    });
+
+    test('pack filter: the shift by pack number', () {
+      const filter = DvdPackFilter(shifts: [(from: 0, ticks: 0), (from: 5, ticks: 100), (from: 9, ticks: -50)]);
+      expect([for (final i in [0, 4, 5, 8, 9, 100]) filter.shiftAt(i)], [0, 0, 100, 100, -50, -50]);
+      expect(const DvdPackFilter().shiftAt(7), 0);
+      final pack = _dvdPack();
+      final scr = dvdPackTime(pack)!;
+      filter.apply(pack, 6);
+      expect(dvdPackTime(pack), scr + 100);
+    });
+
+    test('a film length the player found: plausible or not', () {
+      const film = Duration(hours: 1, minutes: 50);
+      expect(plausibleMovieLength(film, expected: film), isTrue);
+      expect(plausibleMovieLength(const Duration(hours: 1), expected: film), isTrue);
+      expect(plausibleMovieLength(const Duration(seconds: 3), expected: film), isFalse);
+      expect(plausibleMovieLength(const Duration(hours: 5), expected: film), isFalse);
+      expect(plausibleMovieLength(Duration.zero), isFalse);
+      expect(plausibleMovieLength(const Duration(microseconds: -9223372036854775)), isFalse);
+      expect(plausibleMovieLength(const Duration(seconds: 3)), isTrue); // nothing to compare with
     });
 
     test('pack filter: one sound track, AC3 header stripped for ExoPlayer', () {
@@ -230,20 +342,76 @@ void main() {
       expect(await _all(mapped.read(300, 1000)), tsBytes.sublist(300, 1000));
       expect(await _all(mapped.read(187, 189)), tsBytes.sublist(187, 189));
 
-      // DVD: same size; a range from the middle of a pack.
-      final packs = Uint8List.fromList([..._dvdPack(), ..._dvdPack(), 1, 2, 3]);
-      final filter = DvdPackFilter(keep: const DvdAudioStream(coding: DvdAudioCoding.ac3, number: 0), stripHeader: true);
+      // DVD: same size; a range from the middle of a pack; each pack gets
+      // the shift of its number.
+      final packs = Uint8List.fromList([..._dvdPack(), ..._dvdPack(), ..._dvdPack(), 1, 2, 3]);
+      final filter = DvdPackFilter(
+        keep: const DvdAudioStream(coding: DvdAudioCoding.ac3, number: 0),
+        stripHeader: true,
+        shifts: const [(from: 0, ticks: 0), (from: 1, ticks: 90000), (from: 2, ticks: 180000)],
+      );
       final expected = Uint8List.fromList(packs);
-      filter.apply(Uint8List.sublistView(expected, 0, discPack));
-      filter.apply(Uint8List.sublistView(expected, discPack, 2 * discPack));
-      final dvd = PacketMappedSource(_MemorySource(packs, chunk: 700), inSize: discPack, outSize: discPack, map: (p) {
-        filter.apply(p);
+      for (var i = 0; i < 3; i++) {
+        filter.apply(Uint8List.sublistView(expected, i * discPack, (i + 1) * discPack), i);
+      }
+      final dvd = PacketMappedSource(_MemorySource(packs, chunk: 700), inSize: discPack, outSize: discPack, map: (p, index) {
+        filter.apply(p, index);
         return p;
       });
       expect(dvd.length, packs.length);
       expect(await _all(dvd.read(0, dvd.length)), expected);
       expect(await _all(dvd.read(1000, 3000)), expected.sublist(1000, 3000));
       expect(await _all(dvd.read(4095, 4099)), expected.sublist(4095, 4099));
+      expect(await _all(dvd.read(4100, dvd.length)), expected.sublist(4100));
+      expect(dvdPackTime(Uint8List.sublistView(expected, 2 * discPack, 3 * discPack)), dvdPackTime(_dvdPack())! + 180000);
+    });
+
+    test('segments sliced and joined', () {
+      const segments = [NasSegment('/a.vob', 0, 100), NasSegment('/b.vob', 0, 50), NasSegment('/c.iso', 1000, 80)];
+      expect(sliceNasSegments(segments, 90, 160).map((s) => (s.path, s.offset, s.length)), [
+        ('/a.vob', 90, 10),
+        ('/b.vob', 0, 50),
+        ('/c.iso', 1000, 10),
+      ]);
+      expect(sliceNasSegments(segments, 120, 130).map((s) => (s.path, s.offset, s.length)), [('/b.vob', 20, 10)]);
+      expect(sliceNasSegments(segments, 300, 400), isEmpty);
+      expect(
+        joinNasSegments(const [
+          NasSegment('/c.iso', 0, 10),
+          NasSegment('/c.iso', 10, 20),
+          NasSegment('/c.iso', 40, 5),
+          NasSegment('/d.iso', 45, 5),
+          NasSegment('/d.iso', 50, 0),
+        ]).map((s) => (s.path, s.offset, s.length)),
+        [('/c.iso', 0, 30), ('/c.iso', 40, 5), ('/d.iso', 45, 5)],
+      );
+    });
+
+    test('DVD film layout: pieces of the VOBs, shifts by pack number', () async {
+      // One image: 30 sectors of title VOBs at sector 10; cells 0-9 and
+      // 20-29 (another VOB, timestamps anew), sectors 10-19 another title.
+      final image = Uint8List(40 * discPack);
+      for (var s = 0; s < 30; s++) {
+        image.setAll((10 + s) * discPack, _dvdPack());
+      }
+      image.setAll(10 * discPack, _navPack(0, 4 * 90000));
+      image.setAll(15 * discPack, _navPack(4 * 90000, 8 * 90000));
+      image.setAll(30 * discPack, _navPack(90000, 3 * 90000));
+      final client = _MemoryNas({'/f.iso': image});
+      final vobs = NasSegmentsSource(client, const [NasSegment('/f.iso', 10 * discPack, 30 * discPack)]);
+      final info = DvdTitleInfo(cells: const [
+        DvdCell(firstSector: 0, lastSector: 9, lastVobuSector: 5, ticks: 8 * 90000, vobId: 1),
+        DvdCell(firstSector: 20, lastSector: 29, ticks: 2 * 90000, vobId: 2, stcDiscontinuity: true),
+      ]);
+      final film = (await dvdFilmLayout(vobs, info))!;
+      expect(film.segments.map((s) => (s.path, s.offset, s.length)), [
+        ('/f.iso', 10 * discPack, 10 * discPack),
+        ('/f.iso', 30 * discPack, 10 * discPack),
+      ]);
+      expect(film.shifts, [(from: 0, ticks: 0), (from: 10, ticks: 7 * 90000)]);
+      // No cells, or a NAS that fails: the VOBs as they are.
+      expect(await dvdFilmLayout(vobs, const DvdTitleInfo()), isNull);
+      expect(await dvdFilmLayout(NasSegmentsSource(_MemoryNas({}), vobs.segments), info), isNull);
     });
   });
 
@@ -325,6 +493,18 @@ void main() {
     test('what ExoPlayer cannot play goes on with libmpv - libmpv has nothing after it', () {
       expect(movieFallsBackToMpv(MovieEngine.exoPlayer), isTrue);
       expect(movieFallsBackToMpv(MovieEngine.mpv), isFalse);
+    });
+
+    test('a DVD image plays with libVLC on Android (its menus, any sound) - libmpv on the PC', () {
+      expect(firstMovieEngine(android: true, extension: 'iso', dvdImage: true), MovieEngine.vlc);
+      expect(firstMovieEngine(android: true, extension: 'iso', exoPlayableAudio: false, dvdImage: true), MovieEngine.vlc);
+      expect(firstMovieEngine(android: false, extension: 'iso', dvdImage: true), MovieEngine.mpv);
+    });
+
+    test('the players take over from each other: libVLC, ExoPlayer, libmpv, then nobody', () {
+      expect(movieFallbackEngine(MovieEngine.vlc), MovieEngine.exoPlayer);
+      expect(movieFallbackEngine(MovieEngine.exoPlayer), MovieEngine.mpv);
+      expect(movieFallbackEngine(MovieEngine.mpv), isNull);
     });
   });
 
@@ -730,8 +910,18 @@ Uint8List _ifo() {
   _be16(b, pgc + 0xE6, 0xF0);
   _be16(b, pgc + 0xE8, 0x100);
   b.setAll(pgc + 0xF0, [1, 2, 4]);
+  _be16(b, pgc + 0xEA, 0x180);
   for (final (i, minutes) in [10, 20, 30, 30].indexed) {
-    time(pgc + 0x100 + i * 24 + 4, 0, minutes, 0);
+    final cell = pgc + 0x100 + i * 24;
+    time(cell + 4, 0, minutes, 0);
+    // Sectors i*100 to i*100+99, the last VOBU at i*100+90; VOB 1, 1, 2, 2
+    // - the third cell starts its timestamps anew.
+    if (i == 2) b[cell] = 2;
+    _be32(b, cell + 8, i * 100);
+    _be32(b, cell + 16, i * 100 + 90);
+    _be32(b, cell + 20, i * 100 + 99);
+    _be16(b, pgc + 0x180 + i * 4, i < 2 ? 1 : 2);
+    b[pgc + 0x180 + i * 4 + 3] = i + 1;
   }
   return b;
 }
@@ -756,4 +946,31 @@ Uint8List _dvdPack() {
   final bytes = pack.takeBytes();
   assert(bytes.length == 2048);
   return bytes;
+}
+
+/// A DVD navigation pack: system header, PCI (its VOBU from [start] to
+/// [end], 90 kHz), DSI - laid out as on a disc.
+Uint8List _navPack(int start, int end) {
+  final pack = Uint8List(2048);
+  pack.setAll(0, [0, 0, 1, 0xBA, 0x44, 0, 4, 0, 4, 1, 1, 0x89, 0xC3, 0xF8]);
+  pack.setAll(14, [0, 0, 1, 0xBB, 0, 18]);
+  pack.setAll(0x26, [0, 0, 1, 0xBF, 980 >> 8, 980 & 0xFF, 0]);
+  _be32(pack, 0x2D + 12, start);
+  _be32(pack, 0x2D + 16, end);
+  pack.setAll(0x400, [0, 0, 1, 0xBF, 1018 >> 8, 1018 & 0xFF, 1]);
+  return pack;
+}
+
+/// The PTS and DTS of the video and sound packets in [pack].
+List<int> _timestamps(Uint8List pack) {
+  int read(int o) =>
+      (pack[o] & 0x0E) << 29 | pack[o + 1] << 22 | (pack[o + 2] & 0xFE) << 14 | pack[o + 3] << 7 | pack[o + 4] >> 1;
+  final out = <int>[];
+  forEachPes(pack, (p, pos, id, end) {
+    if (id != 0xBD && (id < 0xC0 || id > 0xEF)) return;
+    final flags = p[pos + 7] >> 6;
+    if (flags & 2 != 0) out.add(read(pos + 9));
+    if (flags == 3) out.add(read(pos + 14));
+  });
+  return out;
 }

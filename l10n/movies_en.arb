@@ -70,5 +70,8 @@
   "moviesJumpChapters": "chapters",
   "moviesJumpMinutes": "±5 min",
   "moviesDvdNote": "DVD without menus and without DVD subtitles",
+  "moviesDvdMenu": "DVD menu",
+  "moviesDvdMenuHint": "DVD menu: choose with ◀ ▲ ▼ ▶, OK confirms",
+  "moviesDvdNoMenu": "This DVD has no menu.",
   "moviesAdminPart": "Films switched on"
 }

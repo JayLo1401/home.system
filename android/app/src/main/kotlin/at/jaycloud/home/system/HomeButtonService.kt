@@ -24,8 +24,9 @@ import android.view.accessibility.AccessibilityEvent
  * Media's launcher over it (MainActivity.EXTRA_SHOW_LAUNCHER).
  *
  * It only looks at which app is in front - no window content - and at the
- * Home key (see [onKeyEvent]); all other keys pass untouched.
- * "Home-Taste öffnet Home System" in the settings switches the redirect off.
+ * Home and Guide keys (see [onKeyEvent]); all other keys pass untouched.
+ * "Home-Taste öffnet Home System" in the settings switches the redirect off,
+ * Einstellungen → Tasten der Fernbedienung → Guide-Taste the Guide key's.
  *
  * Switched on in the system's accessibility settings, over adb, or by the app
  * itself once WRITE_SECURE_SETTINGS was granted (see [enable]).
@@ -141,11 +142,95 @@ class HomeButtonService : AccessibilityService() {
      * Otherwise Google TV's home screen flashed up for a moment before Home
      * System came over it, and Fire TV, once it has seen Home, even holds
      * other apps back for 5 seconds. A long press opens what it opens on the
-     * device (see [onHomeLongPress]). Every other key is passed on untouched.
-     * (adb's injected keys don't come through here - only the real remote's.)
+     * device (see [onHomeLongPress]). The Guide key: [onGuideKey]; every other
+     * key is passed on untouched. (adb's injected keys don't come through
+     * here - only the real remote's.)
      */
-    override fun onKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode != KeyEvent.KEYCODE_HOME || !redirectEnabled(this)) return false
+    override fun onKeyEvent(event: KeyEvent): Boolean = try {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_HOME -> onHomeKey(event)
+            in GUIDE_KEYS -> onGuideKey(event)
+            else -> false
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "key ${event.keyCode}", e)
+        false
+    }
+
+    /** Where the Guide key's press went - its repeats and its release go there too. */
+    private var guideTarget = GuideTarget.PASS
+
+    private enum class GuideTarget {
+        /** The device does what it does with it (the TCL: its own TV app's guide). */
+        PASS,
+
+        /** Home System is in front: the key goes to it, as if the system had sent it. */
+        APP,
+
+        /** Another app is in front: Home System opens with TV's programme guide. */
+        OPEN,
+
+        /** Another app is in front: nothing happens. */
+        BLOCK,
+    }
+
+    /**
+     * The Guide key, caught before the system sees it: the TCL Google TV opens
+     * its own TV app's programme guide with it, wherever one is - also over
+     * Home System, which never got the key. Now Home System gets it while
+     * it's in front (TV: its programme guide, elsewhere TV opens with it);
+     * in another app it opens Home System's programme guide or does nothing
+     * (Einstellungen → Tasten der Fernbedienung → Guide-Taste). Set to "the
+     * device's" it passes untouched, as do adb's injected keys.
+     */
+    private fun onGuideKey(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            val mode = guideKeyMode(this)
+            guideTarget = when {
+                mode == GUIDE_SYSTEM -> GuideTarget.PASS
+                MainActivity.resumed -> GuideTarget.APP
+                mode == GUIDE_BLOCK -> GuideTarget.BLOCK
+                // TV switched off in Home System: other apps keep their Guide key.
+                !guideTvEnabled(this) -> GuideTarget.PASS
+                else -> GuideTarget.OPEN
+            }
+            Log.i(TAG, "guide key ${event.keyCode} -> $guideTarget")
+        }
+        when (guideTarget) {
+            GuideTarget.PASS -> return false
+            // As Android's own Guide key - Flutter knows that one (LogicalKeyboardKey.guide).
+            GuideTarget.APP -> if (!MainActivity.deliverKey(asGuideKey(event))) Log.w(TAG, "guide key: Home System gone")
+            GuideTarget.OPEN -> if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) openGuide()
+            GuideTarget.BLOCK -> Unit
+        }
+        return true
+    }
+
+    private fun asGuideKey(event: KeyEvent): KeyEvent =
+        if (event.keyCode == KeyEvent.KEYCODE_GUIDE) {
+            event
+        } else {
+            KeyEvent(
+                event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_GUIDE, event.repeatCount,
+                event.metaState, event.deviceId, event.scanCode, event.flags, event.source,
+            )
+        }
+
+    /** Home System to the front with TV's programme guide (MainActivity.EXTRA_OPEN_GUIDE). */
+    private fun openGuide() {
+        try {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    .putExtra(MainActivity.EXTRA_OPEN_GUIDE, true),
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "can't open the programme guide", e)
+        }
+    }
+
+    private fun onHomeKey(event: KeyEvent): Boolean {
+        if (!redirectEnabled(this)) return false
         when (event.action) {
             KeyEvent.ACTION_DOWN -> if (!homeKeyDown) {
                 homeKeyDown = true
@@ -389,6 +474,37 @@ class HomeButtonService : AccessibilityService() {
 
         fun setRedirectEnabled(context: Context, enabled: Boolean) =
             prefs(context).edit().putBoolean(KEY_REDIRECT, enabled).apply()
+
+        /**
+         * The Guide key: Android's, and the TCL Google TV's own code for it (4001 -
+         * TclPhoneWindowManagerEx starts its TV app's guide with it).
+         */
+        private val GUIDE_KEYS = setOf(KeyEvent.KEYCODE_GUIDE, 4001)
+
+        /** The Guide key in other apps: Home System's programme guide (the default). */
+        const val GUIDE_EPG = "epg"
+
+        /** The Guide key in other apps: nothing happens (Home System still gets it). */
+        const val GUIDE_BLOCK = "block"
+
+        /** The Guide key isn't caught at all: the device's own (TCL: its TV app's guide). */
+        const val GUIDE_SYSTEM = "system"
+
+        private const val KEY_GUIDE = "guide_key"
+        private const val KEY_GUIDE_TV = "guide_tv"
+
+        fun guideKeyMode(context: Context): String =
+            prefs(context).getString(KEY_GUIDE, null)?.takeIf { it in setOf(GUIDE_EPG, GUIDE_BLOCK, GUIDE_SYSTEM) } ?: GUIDE_EPG
+
+        fun setGuideKeyMode(context: Context, mode: String) =
+            prefs(context).edit().putString(KEY_GUIDE, mode).apply()
+
+        /** TV is switched on in Home System (Dart keeps it up to date) - else other apps keep the Guide key. */
+        fun guideTvEnabled(context: Context) = prefs(context).getBoolean(KEY_GUIDE_TV, true)
+
+        fun setGuideTvEnabled(context: Context, enabled: Boolean) {
+            if (guideTvEnabled(context) != enabled) prefs(context).edit().putBoolean(KEY_GUIDE_TV, enabled).apply()
+        }
 
         fun canWriteSecureSettings(context: Context): Boolean =
             context.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) ==

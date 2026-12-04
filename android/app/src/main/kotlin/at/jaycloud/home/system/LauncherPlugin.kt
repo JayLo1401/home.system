@@ -53,12 +53,40 @@ class LauncherPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         main.post { channel?.invokeMethod("showLauncher", null) }
     }
 
+    /**
+     * The Guide key in another app (HomeButtonService): TV's programme guide.
+     * Kept until Dart takes it ("takeGuideRequest") - the start screen right
+     * after a cold start, or the running app on "openGuide".
+     */
+    @Volatile
+    var pendingOpenGuide = false
+
+    fun requestOpenGuide() {
+        pendingOpenGuide = true
+        main.post { channel?.invokeMethod("openGuide", null) }
+    }
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "takeLaunchRequest" -> {
                 val pending = pendingShowLauncher
                 pendingShowLauncher = false
                 result.success(pending)
+            }
+            "takeGuideRequest" -> {
+                val pending = pendingOpenGuide
+                pendingOpenGuide = false
+                result.success(pending)
+            }
+            "guideKeyMode" -> result.success(HomeButtonService.guideKeyMode(appContext))
+            "setGuideKeyMode" -> {
+                val mode = call.argument<String>("mode") ?: return result.error("ARGS", "mode missing", null)
+                HomeButtonService.setGuideKeyMode(appContext, mode)
+                result.success(null)
+            }
+            "setGuideKeyTv" -> {
+                HomeButtonService.setGuideTvEnabled(appContext, call.argument<Boolean>("enabled") ?: true)
+                result.success(null)
             }
             "listApps" -> background(result) { listApps() }
             "appImage" -> {

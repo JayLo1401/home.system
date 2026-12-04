@@ -70,5 +70,8 @@
   "moviesJumpChapters": "Kapitel",
   "moviesJumpMinutes": "±5 Min.",
   "moviesDvdNote": "DVD ohne Menü und ohne DVD-Untertitel",
+  "moviesDvdMenu": "DVD-Menü",
+  "moviesDvdMenuHint": "DVD-Menü: mit ◀ ▲ ▼ ▶ wählen, OK bestätigt",
+  "moviesDvdNoMenu": "Diese DVD hat kein Menü.",
   "moviesAdminPart": "Filme eingeschaltet"
 }

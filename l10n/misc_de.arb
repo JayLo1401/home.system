@@ -51,6 +51,16 @@
   "miscRemoteKeysPressNow": "Jetzt die Taste drücken …",
   "miscRemoteKeysBackCancels": "Zurück bricht ab.",
 
+  "miscGuideKeyTitle": "Guide-Taste",
+  "miscGuideKeyIntro": "In Home System öffnet die Guide-Taste (EPG) den Programmführer von TV. In anderen Apps:",
+  "miscGuideKeyGuide": "Programmführer von Home System öffnen",
+  "miscGuideKeyGuideHint": "Home System kommt mit dem Programmführer nach vorne.",
+  "miscGuideKeyBlocked": "Nichts tun (Taste gesperrt)",
+  "miscGuideKeyBlockedHint": "Der eigene Programmführer des Fernsehers geht nicht mehr auf.",
+  "miscGuideKeyDevice": "Wie das Gerät es vorsieht",
+  "miscGuideKeyDeviceHint": "Nicht abgefangen - der Fernseher öffnet z. B. seinen eigenen Programmführer, auch über Home System.",
+  "miscGuideKeyNeedsService": "Dafür muss der Dienst „Home System: Home-Taste“ laufen (System-Einstellungen → Home-Taste) - ohne ihn entscheidet das Gerät.",
+
   "miscActionChannelList": "Senderliste (TV)",
   "miscActionGuide": "Programmführer (TV)",
   "miscActionOptions": "Optionen (Kachel unter Home, TV)",

@@ -17,7 +17,9 @@ class PreparedMovie {
     required this.mime,
     this.dvd,
     this.dvdAudio = const [],
+    this.dvdShifts = const [],
     this.m2ts = false,
+    this.discImage,
   });
 
   /// The film's bytes as they are on the NAS.
@@ -35,8 +37,21 @@ class PreparedMovie {
   /// sound tracks - the player gets one at a time.
   final List<DvdAudioStream> dvdAudio;
 
+  /// A DVD's timestamps made one run (see planDvdPieces, DvdPackFilter).
+  final List<({int from, int ticks})> dvdShifts;
+
   /// Camcorder M2TS (192-byte packets).
   final bool m2ts;
+
+  /// A DVD image (ISO) whole, as it is on the NAS - libVLC plays it with
+  /// its menus (see [discImageSpec]); null for everything else.
+  final NasSegment? discImage;
+
+  /// [discImage] for the stream server, untouched - null without one.
+  MovieSourceSpec? get discImageSpec {
+    final image = discImage;
+    return image == null ? null : MovieSourceSpec(segments: [image]);
+  }
 
   bool get isDvdStream => dvdAudio.isNotEmpty || dvd != null;
 
@@ -50,7 +65,7 @@ class PreparedMovie {
   /// builds it with its own NAS connection (see MovieStream).
   MovieSourceSpec specFor({DvdAudioStream? audio, required bool exoPlayer}) => MovieSourceSpec(
         segments: base.segments,
-        dvdFilter: isDvdStream ? DvdPackFilter(keep: audio, stripHeader: exoPlayer) : null,
+        dvdFilter: isDvdStream ? DvdPackFilter(keep: audio, stripHeader: exoPlayer, shifts: dvdShifts) : null,
         m2ts: m2ts && exoPlayer,
       );
 
@@ -86,8 +101,8 @@ class MovieSourceSpec {
     final base = NasSegmentsSource(client, segments);
     final filter = dvdFilter;
     if (filter != null) {
-      return PacketMappedSource(base, inSize: discPack, outSize: discPack, map: (pack) {
-        filter.apply(pack);
+      return PacketMappedSource(base, inSize: discPack, outSize: discPack, map: (pack, index) {
+        filter.apply(pack, index);
         return pack;
       });
     }
@@ -119,7 +134,7 @@ Future<Uint8List> readNasRange(NasClient client, String path, int offset, int le
 Future<PreparedMovie> prepareMovie(NasClient client, MovieItem movie) async {
   switch (movie.kind) {
     case MovieKind.iso:
-      return _prepareIso(client, movie.path);
+      return _prepareIso(client, movie);
     case MovieKind.dvdFolder:
       return _prepareDvdFolder(client, movie.path);
     case MovieKind.file:
@@ -150,7 +165,8 @@ Future<PreparedMovie> _prepareFile(NasClient client, MovieItem movie) async {
   return PreparedMovie._(base: base, name: name, mime: movieMimeType(extension));
 }
 
-Future<PreparedMovie> _prepareIso(NasClient client, String path) async {
+Future<PreparedMovie> _prepareIso(NasClient client, MovieItem movie) async {
+  final path = movie.path;
   final files = await readDiscFolder((offset, length) => readNasRange(client, path, offset, length), 'VIDEO_TS');
   if (files == null) throw MovieException(l10n.moviesErrorNoDvd);
   final vobs = <DvdVob<DiscFile>>[
@@ -170,7 +186,8 @@ Future<PreparedMovie> _prepareIso(NasClient client, String path) async {
       info = parseVtsIfo(await readNasRange(client, path, ifo.extents.single.offset, ifo.size));
     } catch (_) {}
   }
-  return _dvd(client, NasSegmentsSource(client, segments), info);
+  final size = movie.size ?? await client.size(path) ?? 0;
+  return _dvd(client, NasSegmentsSource(client, segments), info, image: size > 0 ? NasSegment(path, 0, size) : null);
 }
 
 Future<PreparedMovie> _prepareDvdFolder(NasClient client, String folder) async {
@@ -204,15 +221,57 @@ Future<PreparedMovie> _prepareDvdFolder(NasClient client, String folder) async {
   return _dvd(client, NasSegmentsSource(client, segments), info);
 }
 
-Future<PreparedMovie> _dvd(NasClient client, NasSegmentsSource source, DvdTitleInfo? info) async {
+Future<PreparedMovie> _dvd(NasClient client, NasSegmentsSource vobs, DvdTitleInfo? info, {NasSegment? image}) async {
+  final film = await dvdFilmLayout(vobs, info);
+  final source = film == null ? vobs : NasSegmentsSource(client, film.segments);
   var audio = info?.audio ?? const <DvdAudioStream>[];
   if (audio.isEmpty && source.length > 0) {
     // No IFO (or it names no sound): what the first packs carry.
-    final head = BytesBuilder(copy: false);
-    await for (final chunk in source.read(0, source.length < 1 << 20 ? source.length : 1 << 20)) {
-      head.add(chunk);
-    }
-    audio = scanDvdAudio(head.takeBytes());
+    audio = scanDvdAudio(await _readSource(source, 0, source.length < 1 << 20 ? source.length : 1 << 20));
   }
-  return PreparedMovie._(base: source, name: 'movie.mpg', mime: movieMimeType('mpg'), dvd: info, dvdAudio: audio);
+  return PreparedMovie._(
+    base: source,
+    name: 'movie.mpg',
+    mime: movieMimeType('mpg'),
+    dvd: info,
+    dvdAudio: audio,
+    dvdShifts: film?.shifts ?? const [],
+    discImage: image,
+  );
+}
+
+Future<Uint8List> _readSource(MovieByteSource source, int start, int end) async {
+  final bytes = BytesBuilder(copy: false);
+  await for (final chunk in source.read(start, end)) {
+    bytes.add(chunk);
+  }
+  return bytes.takeBytes();
+}
+
+/// The film of a DVD title set as its program chain plays it (see
+/// planDvdPieces): the pieces of [vobs] (the film VOBs joined) and the
+/// shifts of their timestamps by pack number. Null - the VOBs as they
+/// are - without the IFO's cells, or if reading them fails.
+Future<({List<NasSegment> segments, List<({int from, int ticks})> shifts})?> dvdFilmLayout(
+  NasSegmentsSource vobs,
+  DvdTitleInfo? info,
+) async {
+  final cells = info?.cells ?? const <DvdCell>[];
+  if (cells.isEmpty) return null;
+  try {
+    final pieces = await planDvdPieces(cells, vobs.length, (offset) => _readSource(vobs, offset, offset + discPack));
+    if (pieces == null) return null;
+    final segments = <NasSegment>[];
+    final shifts = <({int from, int ticks})>[];
+    var at = 0;
+    for (final p in pieces) {
+      if (shifts.lastOrNull?.ticks != p.shift) shifts.add((from: at ~/ discPack, ticks: p.shift));
+      segments.addAll(sliceNasSegments(vobs.segments, p.start, p.end));
+      at += p.end - p.start;
+    }
+    return (segments: joinNasSegments(segments), shifts: shifts.every((s) => s.ticks == 0) ? const <({int from, int ticks})>[] : shifts);
+  } catch (e) {
+    // The film plays as before - as the VOBs are.
+    return null;
+  }
 }

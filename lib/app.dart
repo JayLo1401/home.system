@@ -21,6 +21,7 @@ import 'core/theme.dart';
 import 'features/launcher/launcher_navigation.dart';
 import 'features/launcher/launcher_providers.dart' show appNavigatorKey;
 import 'features/splash/splash_screen.dart';
+import 'features/tv/tv_guide_key.dart' show openTvGuideWith, tvGuideKeyControllerProvider;
 import 'features/tv/tv_providers.dart' show screenFrameRateProvider;
 import 'features/tv/tv_reminder_providers.dart' show tvReminderControllerProvider;
 import 'l10n/l10n.dart';
@@ -61,6 +62,8 @@ class HomeSystemApp extends ConsumerWidget {
     ref.watch(haLinkControllerProvider);
     // TV: the notes of the programmes marked in the guide.
     ref.watch(tvReminderControllerProvider);
+    // TV: the remote's Guide key from other apps (HomeButtonService).
+    ref.watch(tvGuideKeyControllerProvider);
     // TV: the screen's refresh rate (its setting read from the start).
     ref.watch(screenFrameRateProvider);
     // The display stays on in Radio, TV, ... - not on Home.
@@ -82,9 +85,11 @@ class HomeSystemApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       builder: (context, child) => _PcKeys(
-        child: _DimmedDisplay(
-          dimmed: ref.read(displayServiceProvider).dimmed,
-          child: _UiScaleWrapper(scale: uiScale, child: child!),
+        child: _GuideKey(
+          child: _DimmedDisplay(
+            dimmed: ref.read(displayServiceProvider).dimmed,
+            child: _UiScaleWrapper(scale: uiScale, child: child!),
+          ),
         ),
       ),
       home: const SplashScreen(),
@@ -133,6 +138,28 @@ class _PcKeys extends ConsumerWidget {
         },
         child: child,
       ),
+    );
+  }
+}
+
+/// The remote's Guide key where no page uses it (Home, Radio, the settings
+/// ...): TV opens with its programme guide (tv_guide_key.dart). TV's pages
+/// and the slideshow handle it themselves first.
+class _GuideKey extends ConsumerWidget {
+  const _GuideKey({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (node, event) {
+        if (event.logicalKey != LogicalKeyboardKey.guide || event is! KeyDownEvent) return KeyEventResult.ignored;
+        return openTvGuideWith(ref.read) ? KeyEventResult.handled : KeyEventResult.ignored;
+      },
+      child: child,
     );
   }
 }

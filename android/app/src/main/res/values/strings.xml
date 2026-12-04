@@ -2,7 +2,7 @@
 <!-- English (default); German in values-de. -->
 <resources>
     <string name="home_button_service_label">Home System: Home key</string>
-    <string name="home_button_service_description">Makes the remote\'s Home key open Home System instead of the device\'s home screen. Only sees which app is in front and the Home key - no screen content, no other keys and no input. For Smart Home it switches the display off when nobody is around.</string>
+    <string name="home_button_service_description">Makes the remote\'s Home key open Home System instead of the device\'s home screen, and its Guide key Home System\'s TV guide. Only sees which app is in front and the Home and Guide keys - no screen content, no other keys and no input. For Smart Home it switches the display off when nobody is around.</string>
     <string name="motion_channel_name">Smart Home: motion</string>
     <string name="motion_notification_title">Smart Home</string>
     <string name="motion_notification_text">The camera switches the display on when it sees motion.</string>

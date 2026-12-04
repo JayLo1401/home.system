@@ -3,6 +3,7 @@ package at.jaycloud.home.system
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.KeyEvent
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
@@ -27,6 +28,8 @@ class MainActivity : AudioServiceActivity() {
         flutterEngine.plugins.add(MusicVisualizerPlugin())
         flutterEngine.plugins.add(PermissionsPlugin())
         flutterEngine.plugins.add(at.jaycloud.home.system.browser.BrowserPlugin())
+        // Filme: DVD images (ISO) with their menus through libVLC.
+        flutterEngine.plugins.add(VlcPlayerPlugin())
         // Uncaught native errors: an error message in the app instead of a crash.
         flutterEngine.plugins.add(CrashGuard.Plugin())
     }
@@ -44,7 +47,12 @@ class MainActivity : AudioServiceActivity() {
         CrashGuard.install()
         createdAt = SystemClock.elapsedRealtime()
         super.onCreate(savedInstanceState)
+        current = java.lang.ref.WeakReference(this)
         HomeButtonService.ensureRunning(this)
+        // Started by the Guide key in another app (HomeButtonService).
+        if (savedInstanceState == null && intent?.getBooleanExtra(EXTRA_OPEN_GUIDE, false) == true) {
+            launcher.requestOpenGuide()
+        }
         // A cold start by the Home key opens the launcher; at boot (also a
         // HOME intent, or HomeButtonService) the app's own start setting
         // decides, as for any other start.
@@ -88,6 +96,11 @@ class MainActivity : AudioServiceActivity() {
             DisplayPlugin.dismissKeyguard(this)
             return
         }
+        // The Guide key in another app (HomeButtonService): TV's programme guide.
+        if (intent.getBooleanExtra(EXTRA_OPEN_GUIDE, false)) {
+            launcher.requestOpenGuide()
+            return
+        }
         // Right after the start the system's home screen can still flash up
         // (boot, an update) and HomeButtonService sends us here again - that
         // must not close what the start setting opened (e.g. TV).
@@ -100,14 +113,42 @@ class MainActivity : AudioServiceActivity() {
     private fun isHomeIntent(intent: Intent?): Boolean =
         intent != null && (intent.hasCategory(Intent.CATEGORY_HOME) || intent.getBooleanExtra(EXTRA_SHOW_LAUNCHER, false))
 
+    override fun onDestroy() {
+        if (current?.get() === this) current = null
+        super.onDestroy()
+    }
+
     companion object {
         const val EXTRA_SHOW_LAUNCHER = "at.jaycloud.home.system.SHOW_LAUNCHER"
         const val EXTRA_WAKE = "at.jaycloud.home.system.WAKE"
+        const val EXTRA_OPEN_GUIDE = "at.jaycloud.home.system.OPEN_GUIDE"
         private const val BOOT_GRACE_MS = 180_000L
 
         /** Home System is in front (HomeButtonService checks it after a redirect). */
         @Volatile
         var resumed = false
             private set
+
+        @Volatile
+        private var current: java.lang.ref.WeakReference<MainActivity>? = null
+
+        /**
+         * A key HomeButtonService caught (the Guide key) handed to Home System
+         * as if the system had sent it - Flutter gets it like any other. A copy:
+         * Android recycles the service's event. False when Home System is gone.
+         */
+        fun deliverKey(event: KeyEvent): Boolean {
+            val activity = current?.get() ?: return false
+            if (activity.isFinishing || activity.isDestroyed) return false
+            val copy = KeyEvent(event)
+            val view = activity.window?.decorView ?: return false
+            return view.post {
+                try {
+                    activity.dispatchKeyEvent(copy)
+                } catch (e: Exception) {
+                    android.util.Log.w("MainActivity", "key ${copy.keyCode}", e)
+                }
+            }
+        }
     }
 }

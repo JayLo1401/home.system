@@ -77,7 +77,8 @@ einem Test-Receiver ohne Livebild.
   Inhalte, keine Eingaben). Auf Fire TV fängt sie zusätzlich die Home-Taste
   selbst ab: Fire OS lässt nach Home 5 Sekunden lang keine andere App nach vorne,
   so öffnet Home System sofort statt nach Amazons Startbildschirm; lang drücken
-  öffnet weiter Amazons Schnellmenü, alle anderen Tasten bleiben unberührt.
+  öffnet weiter Amazons Schnellmenü; alle anderen Tasten außer der Guide-Taste
+  (unten) bleiben unberührt.
   Einschalten unter Einstellungen → Launcher →
   Home-Taste; bei Apps außerhalb eines App-Stores einmalig per adb freischalten:
 
@@ -87,6 +88,14 @@ einem Test-Receiver ohne Livebild.
   ```
 
   Nach App-Updates schaltet Home System den Dienst selbst wieder ein.
+- **Guide-Taste**: derselbe Dienst fängt auch die Guide-/EPG-Taste ab (der TCL
+  öffnet sonst überall den Programmführer seiner eigenen TV-App, auch über Home
+  System). In Home System öffnet sie den Programmführer von TV (von Home, Radio
+  usw. aus startet TV mit ihm, ein zweiter Druck schließt ihn). In anderen Apps
+  einstellbar unter Tasten der Fernbedienung → Guide-Taste: Programmführer von
+  Home System öffnen (Standard), nichts tun (gesperrt) oder wie das Gerät es
+  vorsieht (nicht abgefangen). Ist TV ausgeschaltet, behalten andere Apps die
+  Taste.
 
 ### TV
 - Für Enigma2-Receiver mit **OpenWebif** (GigaBlue, VU+, Dreambox mit teamBlue,

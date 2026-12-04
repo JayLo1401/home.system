@@ -3,11 +3,13 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart' as mkv;
 import 'package:video_player/video_player.dart';
 
 import '../tv/tv_player.dart' show TvAudioTrack, TvPlayer, audioDetails, audioTrackName;
+import '../tv/video_underlay.dart';
 
 /// Where the film is and what it does.
 @immutable
@@ -19,6 +21,8 @@ class MoviePlaybackState {
     this.buffering = false,
     this.completed = false,
     this.error,
+    this.menu = false,
+    this.mainTitle = true,
   });
 
   final Duration position;
@@ -29,6 +33,13 @@ class MoviePlaybackState {
   final bool buffering;
   final bool completed;
   final String? error;
+
+  /// A DVD's menu shows (libVLC): the D-pad and OK steer it.
+  final bool menu;
+
+  /// The DVD plays the film itself, not an extra or a trailer (libVLC) -
+  /// only its place is kept for next time.
+  final bool mainTitle;
 
   MoviePlaybackState copyWith({
     Duration? position,
@@ -45,8 +56,13 @@ class MoviePlaybackState {
         buffering: buffering ?? this.buffering,
         completed: completed ?? this.completed,
         error: error ?? this.error,
+        menu: menu,
+        mainTitle: mainTitle,
       );
 }
+
+/// A step in a DVD's menu (libVLC).
+enum DvdNavigation { up, down, left, right, activate }
 
 /// Which player plays a film.
 enum MovieEngine {
@@ -58,6 +74,11 @@ enum MovieEngine {
   /// libmpv (media_kit, FFmpeg inside): plays what ExoPlayer can't - WMV,
   /// FLV, DivX 3, Ogg/Theora, DVD sound in DTS/LPCM ... Always on the PC.
   mpv,
+
+  /// libVLC (Android, VlcPlayerPlugin.kt): DVD images (ISO) as VLC plays
+  /// them - with the DVD's menus, all its titles, sound tracks and
+  /// subtitles.
+  vlc,
 }
 
 /// Film files ExoPlayer can't open (container) or whose usual video it has
@@ -75,9 +96,16 @@ const mpvFirstMovieExtensions = {
 /// The player a film starts with: on the PC always libmpv; on Android
 /// ExoPlayer - unless the file's [extension] is one of
 /// [mpvFirstMovieExtensions] or it's a DVD stream with no sound ExoPlayer
-/// can play ([exoPlayableAudio] false: only DTS / LPCM tracks).
-MovieEngine firstMovieEngine({required bool android, required String extension, bool exoPlayableAudio = true}) {
+/// can play ([exoPlayableAudio] false: only DTS / LPCM tracks). A DVD
+/// image ([dvdImage]) plays with libVLC on Android - with its menus.
+MovieEngine firstMovieEngine({
+  required bool android,
+  required String extension,
+  bool exoPlayableAudio = true,
+  bool dvdImage = false,
+}) {
   if (!android) return MovieEngine.mpv;
+  if (dvdImage) return MovieEngine.vlc;
   if (mpvFirstMovieExtensions.contains(extension.toLowerCase())) return MovieEngine.mpv;
   if (!exoPlayableAudio) return MovieEngine.mpv;
   return MovieEngine.exoPlayer;
@@ -88,6 +116,27 @@ MovieEngine firstMovieEngine({required bool android, required String extension, 
 /// picture at all, timeout, an error while playing) - libmpv (FFmpeg)
 /// plays far more, like VLC. libmpv itself has nothing after it.
 bool movieFallsBackToMpv(MovieEngine engine) => engine == MovieEngine.exoPlayer;
+
+/// The player that takes a film on when [engine] can't open or play it:
+/// libVLC → ExoPlayer (a DVD image's film alone, without menus) → libmpv;
+/// null after libmpv.
+MovieEngine? movieFallbackEngine(MovieEngine engine) => switch (engine) {
+      MovieEngine.vlc => MovieEngine.exoPlayer,
+      MovieEngine.exoPlayer => MovieEngine.mpv,
+      MovieEngine.mpv => null,
+    };
+
+/// Whether the [length] a player found for a film can be its length: more
+/// than nothing, and near [expected] (what a DVD's IFO says) if known.
+/// ExoPlayer takes an MPEG program stream's length from its first and last
+/// timestamp - with timestamps that start anew it got a few seconds or
+/// none (negative), and the plugin, which keeps the position within the
+/// length, said "watched to the end" at once.
+bool plausibleMovieLength(Duration length, {Duration? expected}) {
+  if (length <= Duration.zero) return false;
+  if (expected == null || expected < const Duration(minutes: 1)) return true;
+  return length >= expected * 0.5 && length <= expected * 2 + const Duration(minutes: 10);
+}
 
 /// A player couldn't show the film (ExoPlayer: no picture; libmpv: an
 /// error while opening).
@@ -105,6 +154,7 @@ class MovieEngineException implements Exception {
 abstract class MoviePlayer {
   factory MoviePlayer(Uri uri, {MovieEngine engine = MovieEngine.mpv}) {
     if (engine == MovieEngine.exoPlayer) return _ExoMoviePlayer(uri);
+    if (engine == MovieEngine.vlc) return _VlcMoviePlayer(uri);
     // On the PC main() did it already; on Android the first film with
     // libmpv loads it.
     mk.MediaKit.ensureInitialized();
@@ -117,8 +167,14 @@ abstract class MoviePlayer {
   MovieEngine get engine;
 
   /// Opens the film at [start] and plays; throws if it doesn't open within
-  /// [timeout] - or [MovieEngineException] if the player can't show it.
-  Future<void> open({Duration start = Duration.zero, Duration timeout = const Duration(seconds: 45)});
+  /// [timeout] - or [MovieEngineException] if the player can't show it (or
+  /// finds no usable length - see [plausibleMovieLength], [expectedLength]:
+  /// a DVD's from its IFO).
+  Future<void> open({
+    Duration start = Duration.zero,
+    Duration timeout = const Duration(seconds: 45),
+    Duration? expectedLength,
+  });
 
   Widget view();
 
@@ -135,10 +191,51 @@ abstract class MoviePlayer {
 
   Future<void> selectAudio(String id);
 
+  /// The film's own subtitles (a DVD's, libVLC) - the off choice not among
+  /// them.
+  Future<List<TvAudioTrack>> subtitleTracks();
+
+  /// [id] of [subtitleTracks], or null: off.
+  Future<void> selectSubtitle(String? id);
+
+  /// A DVD with menus (libVLC): [navigate], [openDvdMenu], [chapter].
+  bool get hasDvdMenu;
+
+  /// A step in the DVD's menu (see MoviePlaybackState.menu).
+  Future<void> navigate(DvdNavigation action);
+
+  /// To the DVD's menu - false without one.
+  Future<bool> openDvdMenu();
+
+  /// The DVD's next ([delta] > 0) or previous chapter - false if the
+  /// player has none (the screen jumps by the IFO's chapters then).
+  Future<bool> chapter(int delta);
+
   Future<void> dispose();
 }
 
-class _ExoMoviePlayer implements MoviePlayer {
+/// ExoPlayer and libmpv: no DVD menus, no subtitles of their own here.
+mixin _NoDvdMenu implements MoviePlayer {
+  @override
+  bool get hasDvdMenu => false;
+
+  @override
+  Future<void> navigate(DvdNavigation action) async {}
+
+  @override
+  Future<bool> openDvdMenu() async => false;
+
+  @override
+  Future<bool> chapter(int delta) async => false;
+
+  @override
+  Future<List<TvAudioTrack>> subtitleTracks() async => const [];
+
+  @override
+  Future<void> selectSubtitle(String? id) async {}
+}
+
+class _ExoMoviePlayer with _NoDvdMenu implements MoviePlayer {
   _ExoMoviePlayer(Uri uri)
       : _controller = VideoPlayerController.networkUrl(
           uri,
@@ -158,10 +255,20 @@ class _ExoMoviePlayer implements MoviePlayer {
   ValueListenable<MoviePlaybackState> get state => _state;
 
   @override
-  Future<void> open({Duration start = Duration.zero, Duration timeout = const Duration(seconds: 45)}) async {
+  Future<void> open({
+    Duration start = Duration.zero,
+    Duration timeout = const Duration(seconds: 45),
+    Duration? expectedLength,
+  }) async {
     // A video no decoder here takes comes as an error (see
     // packages/video_player_android/HOME_MEDIA.md) - initialize throws.
     await _controller.initialize().timeout(timeout);
+    // video_player keeps the position within the length and calls the film
+    // finished when it reaches it: with a wrong length it ended at once.
+    final length = _controller.value.duration;
+    if (!plausibleMovieLength(length, expected: expectedLength)) {
+      throw MovieEngineException('ExoPlayer: no usable length ($length)');
+    }
     await _waitForPicture();
     await _checkSound();
     if (start > Duration.zero) await _controller.seekTo(start);
@@ -214,7 +321,8 @@ class _ExoMoviePlayer implements MoviePlayer {
       duration: v.duration,
       playing: v.isPlaying,
       buffering: v.isBuffering,
-      completed: v.isCompleted,
+      // Without a length "completed" means nothing (see open).
+      completed: v.isCompleted && v.duration > Duration.zero,
       error: v.hasError ? (v.errorDescription ?? 'error') : null,
     );
   }
@@ -264,7 +372,7 @@ class _ExoMoviePlayer implements MoviePlayer {
   }
 }
 
-class _MpvMoviePlayer implements MoviePlayer {
+class _MpvMoviePlayer with _NoDvdMenu implements MoviePlayer {
   _MpvMoviePlayer(this._uri);
 
   final Uri _uri;
@@ -300,7 +408,11 @@ class _MpvMoviePlayer implements MoviePlayer {
   }
 
   @override
-  Future<void> open({Duration start = Duration.zero, Duration timeout = const Duration(seconds: 45)}) async {
+  Future<void> open({
+    Duration start = Duration.zero,
+    Duration timeout = const Duration(seconds: 45),
+    Duration? expectedLength,
+  }) async {
     final s = _player.stream;
     // Open: the first picture - or, for a file without picture, its sound.
     // An error before that (no format, no decoder) ends it after a moment
@@ -411,5 +523,153 @@ class _MpvMoviePlayer implements MoviePlayer {
     }
     _state.dispose();
     await _player.dispose();
+  }
+}
+
+/// libVLC (VlcPlayerPlugin.kt): a DVD image from the stream server, with
+/// its menus. Opens with the first picture (the DVD's first menu or
+/// trailer) - a DVD always has one: without it the next player takes over.
+class _VlcMoviePlayer implements MoviePlayer {
+  _VlcMoviePlayer(this._uri);
+
+  static const _channel = MethodChannel('home_system/vlc');
+
+  /// One listener on the Android side - shared by every player here.
+  static final Stream<Object?> _events = const EventChannel('home_system/vlc/events').receiveBroadcastStream();
+
+  final Uri _uri;
+  final _state = ValueNotifier(const MoviePlaybackState());
+  StreamSubscription<Object?>? _subscription;
+  bool _disposed = false;
+
+  @override
+  MovieEngine get engine => MovieEngine.vlc;
+
+  @override
+  bool get hasDvdMenu => true;
+
+  @override
+  ValueListenable<MoviePlaybackState> get state => _state;
+
+  Future<T?> _invoke<T>(String method, [Map<String, Object?>? args]) async {
+    if (_disposed && method != 'dispose') return null;
+    try {
+      return await _channel.invokeMethod<T>(method, args);
+    } on PlatformException catch (e) {
+      debugPrint('VLC $method: $e');
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> open({
+    Duration start = Duration.zero,
+    Duration timeout = const Duration(seconds: 45),
+    Duration? expectedLength,
+  }) async {
+    final opened = Completer<void>();
+    void done([Object? error]) {
+      if (opened.isCompleted) return;
+      error == null ? opened.complete() : opened.completeError(error);
+    }
+
+    _subscription = _events.listen(
+      (event) {
+        if (event is! Map || _disposed) return;
+        final error = event['error'] as String?;
+        final length = (event['length'] as num?)?.toInt() ?? 0;
+        final playing = event['playing'] == true;
+        _state.value = MoviePlaybackState(
+          position: Duration(milliseconds: (event['time'] as num?)?.toInt() ?? 0),
+          duration: Duration(milliseconds: length > 0 ? length : 0),
+          playing: playing,
+          buffering: event['buffering'] == true,
+          completed: event['ended'] == true,
+          // Before it opened an error ends the opening instead.
+          error: opened.isCompleted ? error : null,
+          menu: event['menu'] == true,
+          mainTitle: event['mainTitle'] != false,
+        );
+        if (error != null) return done(MovieEngineException(error));
+        if (((event['vout'] as num?)?.toInt() ?? 0) > 0) done();
+      },
+      onError: (Object e) => done(MovieEngineException('VLC: $e')),
+    );
+    try {
+      final id = await _channel.invokeMethod<int>('create', {
+        'uri': _uri.toString(),
+        'dvd': true,
+        'start': start.inMilliseconds,
+      });
+      if (id == null) throw const MovieEngineException('VLC: no player');
+    } on PlatformException catch (e) {
+      throw MovieEngineException('VLC: ${e.message ?? e.code}');
+    } on MissingPluginException {
+      throw const MovieEngineException('VLC: not available');
+    }
+    await opened.future.timeout(timeout);
+  }
+
+  @override
+  Future<void> play() => _invoke<void>('play');
+
+  @override
+  Future<void> pause() => _invoke<void>('pause');
+
+  @override
+  Future<void> seekTo(Duration position) => _invoke<void>('seekTo', {'ms': position.inMilliseconds});
+
+  List<TvAudioTrack> _tracks(List<Object?>? list) => [
+        for (final (i, t) in (list ?? const []).whereType<Map<Object?, Object?>>().indexed)
+          // -1: VLC's "Disable".
+          if (((t['id'] as num?)?.toInt() ?? -1) >= 0)
+            TvAudioTrack(
+              id: '${t['id']}',
+              label: (t['name'] as String?)?.trim().isNotEmpty == true ? (t['name'] as String).trim() : audioTrackName(null, null, i),
+              selected: t['selected'] == true,
+            ),
+      ];
+
+  @override
+  Future<List<TvAudioTrack>> audioTracks() async => _tracks(await _invoke<List<Object?>>('audioTracks'));
+
+  @override
+  Future<void> selectAudio(String id) => _invoke<void>('selectAudio', {'id': int.tryParse(id) ?? 0});
+
+  @override
+  Future<List<TvAudioTrack>> subtitleTracks() async => _tracks(await _invoke<List<Object?>>('spuTracks'));
+
+  @override
+  Future<void> selectSubtitle(String? id) => _invoke<void>('selectSpu', {'id': id == null ? -1 : int.tryParse(id) ?? -1});
+
+  @override
+  Future<void> navigate(DvdNavigation action) => _invoke<void>('navigate', {'action': action.name});
+
+  @override
+  Future<bool> openDvdMenu() async => await _invoke<bool>('menu') ?? false;
+
+  @override
+  Future<bool> chapter(int delta) async {
+    await _invoke<void>('chapter', {'delta': delta});
+    return true;
+  }
+
+  /// libVLC scales the picture itself (its own aspect ratio) into the
+  /// whole place.
+  @override
+  Widget view() => const ColoredBox(
+        color: Colors.black,
+        child: VideoUnderlay(playerId: 1, channel: 'home_system/vlc'),
+      );
+
+  @override
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    await _subscription?.cancel();
+    _state.dispose();
+    await _invoke<void>('dispose');
   }
 }

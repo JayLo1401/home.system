@@ -2854,6 +2854,60 @@ abstract class AppLocalizations {
   /// **'Zurück bricht ab.'**
   String get miscRemoteKeysBackCancels;
 
+  /// No description provided for @miscGuideKeyTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Guide-Taste'**
+  String get miscGuideKeyTitle;
+
+  /// No description provided for @miscGuideKeyIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'In Home System öffnet die Guide-Taste (EPG) den Programmführer von TV. In anderen Apps:'**
+  String get miscGuideKeyIntro;
+
+  /// No description provided for @miscGuideKeyGuide.
+  ///
+  /// In de, this message translates to:
+  /// **'Programmführer von Home System öffnen'**
+  String get miscGuideKeyGuide;
+
+  /// No description provided for @miscGuideKeyGuideHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Home System kommt mit dem Programmführer nach vorne.'**
+  String get miscGuideKeyGuideHint;
+
+  /// No description provided for @miscGuideKeyBlocked.
+  ///
+  /// In de, this message translates to:
+  /// **'Nichts tun (Taste gesperrt)'**
+  String get miscGuideKeyBlocked;
+
+  /// No description provided for @miscGuideKeyBlockedHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Der eigene Programmführer des Fernsehers geht nicht mehr auf.'**
+  String get miscGuideKeyBlockedHint;
+
+  /// No description provided for @miscGuideKeyDevice.
+  ///
+  /// In de, this message translates to:
+  /// **'Wie das Gerät es vorsieht'**
+  String get miscGuideKeyDevice;
+
+  /// No description provided for @miscGuideKeyDeviceHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht abgefangen - der Fernseher öffnet z. B. seinen eigenen Programmführer, auch über Home System.'**
+  String get miscGuideKeyDeviceHint;
+
+  /// No description provided for @miscGuideKeyNeedsService.
+  ///
+  /// In de, this message translates to:
+  /// **'Dafür muss der Dienst „Home System: Home-Taste“ laufen (System-Einstellungen → Home-Taste) - ohne ihn entscheidet das Gerät.'**
+  String get miscGuideKeyNeedsService;
+
   /// No description provided for @miscActionChannelList.
   ///
   /// In de, this message translates to:
@@ -3663,6 +3717,24 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'DVD ohne Menü und ohne DVD-Untertitel'**
   String get moviesDvdNote;
+
+  /// No description provided for @moviesDvdMenu.
+  ///
+  /// In de, this message translates to:
+  /// **'DVD-Menü'**
+  String get moviesDvdMenu;
+
+  /// No description provided for @moviesDvdMenuHint.
+  ///
+  /// In de, this message translates to:
+  /// **'DVD-Menü: mit ◀ ▲ ▼ ▶ wählen, OK bestätigt'**
+  String get moviesDvdMenuHint;
+
+  /// No description provided for @moviesDvdNoMenu.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese DVD hat kein Menü.'**
+  String get moviesDvdNoMenu;
 
   /// No description provided for @moviesAdminPart.
   ///

@@ -81,3 +81,10 @@ flutter {
     source = "../.."
 }
 
+
+dependencies {
+    // DVD images (ISO) with their menus, as VLC plays them: libVLC (VideoLAN,
+    // LGPL 2.1) - see VlcPlayerPlugin.kt. It brings nothing the app hasn't got
+    // already (androidx annotation / legacy support, Kotlin's stdlib).
+    implementation("org.videolan.android:libvlc-all:3.7.8")
+}
