@@ -78,26 +78,76 @@ class HomeButtonService : AccessibilityService() {
         onHomeLongPress()
     }
 
-    /** The display came on (motion, power key, Home Assistant): away with the lock screen at once. */
+    /** The display came on (motion, power key, Home Assistant): away with the lock screen. */
     private val screenOn = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (MotionService.running != null) unlockSoon()
         }
     }
+
+    /** A run of swipes is going on ([unlockSoon]) - one at a time. */
+    private var unlocking = false
     private var unlockTries = 0
-    private val unlockTry = object : Runnable {
-        override fun run() {
-            if (!swipeAwayLockScreen()) return
-            // The lock screen may not take the swipe in its first moments.
-            if (++unlockTries < 8) handler.postDelayed(this, 200)
-        }
+    private var unlockSwiped = false
+    private val unlockTry = Runnable { tryUnlock() }
+    private val unlockGiveUp = Runnable { finishUnlock() }
+
+    /**
+     * Swipes the lock screen (without PIN) away - and again while it's still there, at most
+     * [UNLOCK_TRIES] times. One swipe at a time, the next only [UNLOCK_SETTLE_MS] after the
+     * last one ended: Fire OS reports a swiped-away lock screen as gone only 60-150 ms after
+     * the swipe (more when the tablet is busy). A swipe into that gap (formerly every 200 ms)
+     * hit the lock screen while it turned into the notification shade - the shade stayed open
+     * over the Haussteuerung. A second call while a run is going (MotionService.wake, then the
+     * display-on broadcast) leaves it be: a new swipe would cancel the one in flight.
+     */
+    fun unlockSoon() {
+        if (unlocking) return
+        unlocking = true
+        unlockTries = 0
+        unlockSwiped = false
+        // Right after the display came on the lock screen doesn't take a swipe yet.
+        handler.postDelayed(unlockTry, UNLOCK_FIRST_DELAY_MS)
+        handler.postDelayed(unlockGiveUp, UNLOCK_MAX_MS)
     }
 
-    /** Swipes the lock screen (without PIN) away now - and again shortly if it's still there. */
-    fun unlockSoon() {
+    private fun tryUnlock() {
+        if (!unlocking) return
+        val power = getSystemService(android.os.PowerManager::class.java)
+        if (unlockTries >= UNLOCK_TRIES || power?.isInteractive != true || !keyguardSwipeable()) {
+            finishUnlock()
+            return
+        }
+        unlockTries++
+        // The next try once this swipe is over (done, or cancelled by a real touch).
+        val sent = swipeAwayLockScreen { handler.postDelayed(unlockTry, UNLOCK_SETTLE_MS) }
+        if (sent) unlockSwiped = true else finishUnlock()
+    }
+
+    private fun finishUnlock() {
         handler.removeCallbacks(unlockTry)
-        unlockTries = 0
-        handler.post(unlockTry)
+        handler.removeCallbacks(unlockGiveUp)
+        if (!unlocking) return
+        unlocking = false
+        if (!unlockSwiped) return
+        val gone = !keyguardSwipeable()
+        Log.i(TAG, "lock screen ${if (gone) "swiped away" else "still there"} after $unlockTries swipe(s)")
+        // Should a swipe still have caught the lock screen as it went: away with the shade.
+        if (gone) closeNotificationShade()
+    }
+
+    /** The notification shade closes (nothing happens when it isn't open). */
+    private fun closeNotificationShade() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+            } else {
+                @Suppress("DEPRECATION")
+                sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS))
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "can't close the notification shade", e)
+        }
     }
 
     override fun onServiceConnected() {
@@ -328,14 +378,20 @@ class HomeButtonService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    /** A lock screen without PIN/password is showing - one a swipe takes away. */
+    private fun keyguardSwipeable(): Boolean {
+        val keyguard = getSystemService(android.app.KeyguardManager::class.java) ?: return false
+        return keyguard.isKeyguardLocked && !keyguard.isDeviceSecure
+    }
+
     /**
      * The Haussteuerung: after the display came back on (MotionService.wake),
      * a lock screen without PIN/password is swiped up like with a finger -
-     * a secure one stays. False if there was none or it can't.
+     * a secure one stays. [ended] once the swipe is over. False if there was
+     * none or it can't.
      */
-    fun swipeAwayLockScreen(): Boolean {
-        val keyguard = getSystemService(android.app.KeyguardManager::class.java) ?: return false
-        if (!keyguard.isKeyguardLocked || keyguard.isDeviceSecure) return false
+    private fun swipeAwayLockScreen(ended: () -> Unit): Boolean {
+        if (!keyguardSwipeable()) return false
         val metrics = resources.displayMetrics
         val x = metrics.widthPixels / 2f
         val path = android.graphics.Path().apply {
@@ -345,8 +401,11 @@ class HomeButtonService : AccessibilityService() {
         val gesture = android.accessibilityservice.GestureDescription.Builder()
             .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 120))
             .build()
-        val sent = dispatchGesture(gesture, null, null)
-        return sent
+        val callback = object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: android.accessibilityservice.GestureDescription?) = ended()
+            override fun onCancelled(gestureDescription: android.accessibilityservice.GestureDescription?) = ended()
+        }
+        return dispatchGesture(gesture, callback, handler)
     }
 
     /**
@@ -373,6 +432,8 @@ class HomeButtonService : AccessibilityService() {
         } catch (_: Exception) {
         }
         handler.removeCallbacks(unlockTry)
+        handler.removeCallbacks(unlockGiveUp)
+        unlocking = false
         handler.removeCallbacks(recheckHome)
         if (instance === this) instance = null
         super.onDestroy()
@@ -423,6 +484,16 @@ class HomeButtonService : AccessibilityService() {
         /** Fire TV: Amazon's quick menu on a long Home press, no second redirect (see recheckHome). */
         private val IS_FIRE_TV = Build.MANUFACTURER.equals("Amazon", ignoreCase = true)
         private const val ACTION_FIRE_TV_QUICK_MENU = "com.amazon.device.settings.action.SHOW_HUD"
+
+        /**
+         * Swiping the lock screen away (unlockSoon): the first swipe this long after the display
+         * came on (before, Fire OS ignored it), then after each swipe this long for the lock
+         * screen to go, at most this many swipes, all of it given up after [UNLOCK_MAX_MS].
+         */
+        private const val UNLOCK_FIRST_DELAY_MS = 400L
+        private const val UNLOCK_SETTLE_MS = 700L
+        private const val UNLOCK_TRIES = 4
+        private const val UNLOCK_MAX_MS = 6_000L
 
         /**
          * Home System opened the device's settings. On Fire TV they are a page
