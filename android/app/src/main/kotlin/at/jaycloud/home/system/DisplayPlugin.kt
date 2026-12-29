@@ -252,6 +252,15 @@ class DisplayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
                     result.success(false)
                 }
             }
+            // "Gleichbleibende Lautstärke" on/off (see SteadyVolume).
+            "setSteadyVolume" -> {
+                try {
+                    SteadyVolume.setEnabled(appContext, call.argument<Boolean>("on") ?: false)
+                } catch (e: Exception) {
+                    Log.w(TAG, "can't set the steady volume", e)
+                }
+                result.success(null)
+            }
             "setCameraSharing" -> {
                 MotionService.setSharing(call.argument<Boolean>("on") ?: false)
                 result.success(null)

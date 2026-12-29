@@ -5351,6 +5351,20 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get settingsSoundHeading => 'Ton';
+
+  @override
+  String get settingsSteadyVolume => 'Gleichbleibende Lautstärke';
+
+  @override
+  String get settingsSteadyVolumeHelp =>
+      'Hilft, wenn der Ton bei gleicher Lautstärkestufe plötzlich leiser wird, z. B. nach Tastentönen oder dem Öffnen einer anderen App - behebt eventuell Audioprobleme bei Xiaomi-TV-Boxen. Der Ton ist damit von Anfang an leiser, einfach etwas lauter drehen. Ausschalten wirkt erst nach einem Neustart des Geräts.';
+
+  @override
+  String get settingsAreaAndroidSubtitle =>
+      'Einstellungen des Geräts: Netzwerk, Bild und Ton, Apps, Konten';
+
+  @override
   String get settingsAreaSystemSubtitle =>
       'Radio & TV ein/aus, Gerätename, NAS, Start, Home, Home-Taste, Berechtigungen, Anzeige, Backup, Updates';
 

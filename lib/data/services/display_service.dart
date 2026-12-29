@@ -153,6 +153,10 @@ class DisplayService {
   /// The media volume in percent.
   Future<bool> setVolume(int percent) async => await _invoke<bool>('setVolume', {'percent': percent}) ?? false;
 
+  /// "Gleichbleibende Lautstärke" (see SteadyVolume.kt) - kept on the native
+  /// side too, it's set before Dart runs.
+  Future<void> setSteadyVolume(bool on) => _invoke<void>('setSteadyVolume', {'on': on});
+
   /// Pictures of the camera for Home Assistant on/off ([cameraFrames]).
   Future<void> setCameraSharing(bool on) => _invoke<void>('setCameraSharing', {'on': on});
 

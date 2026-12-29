@@ -1407,6 +1407,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               valueLabel: l.settingsPercent((_uiScale * 100).round()),
               onChange: (d) => _changeUiScale(d * 0.1),
             ),
+            if (DisplayService.supported) ...[
+              const Divider(height: 32),
+              Text(l.settingsSoundHeading, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              tileToggle(l.settingsSteadyVolume, ref.watch(steadyVolumeProvider),
+                  (v) => ref.read(steadyVolumeProvider.notifier).set(v)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                child: Text(l.settingsSteadyVolumeHelp, style: const TextStyle(color: Colors.white60)),
+              ),
+            ],
             ],
             if (section == SettingsSection.radio) ...[
             const Divider(height: 32),
@@ -1715,6 +1726,14 @@ class _SettingsOverview extends ConsumerWidget {
                   ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BrowserSettingsScreen()))
                   : off(l.browserTitle),
             ),
+          // The device's own settings, below Home System's.
+          if (LauncherService.supported)
+            _AreaTile(
+              icon: Icons.settings_applications_outlined,
+              title: l.settingsLauncherMenuAndroid,
+              subtitle: l.settingsAreaAndroidSubtitle,
+              onTap: () => ref.read(launcherServiceProvider).openSystemSettings(),
+            ),
         ],
       ),
     );
@@ -1723,15 +1742,18 @@ class _SettingsOverview extends ConsumerWidget {
 
 class _AreaTile extends StatefulWidget {
   const _AreaTile({
-    required this.logo,
+    this.logo,
+    this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
     this.autofocus = false,
     this.enabled = true,
-  });
+  }) : assert(logo != null || icon != null);
 
-  final String logo;
+  /// The area's logo, or [icon] for what isn't a part of Home System.
+  final String? logo;
+  final IconData? icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -1767,7 +1789,14 @@ class _AreaTileState extends State<_AreaTile> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14),
-                  child: Image.asset(widget.logo, width: 64, height: 64, filterQuality: FilterQuality.medium),
+                  child: widget.logo != null
+                      ? Image.asset(widget.logo!, width: 64, height: 64, filterQuality: FilterQuality.medium)
+                      : Container(
+                          width: 64,
+                          height: 64,
+                          color: Colors.white10,
+                          child: Icon(widget.icon, size: 38, color: Colors.white70),
+                        ),
                 ),
                 const SizedBox(width: 18),
                 Expanded(

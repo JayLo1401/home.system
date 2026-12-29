@@ -375,6 +375,18 @@ class AdminSettings implements AdminSettingsSource {
               return null;
             },
           ),
+          if (DisplayService.supported)
+            _Setting(
+              id: 'steadyVolume',
+              label: l.settingsSteadyVolume,
+              type: 'bool',
+              help: l.settingsSteadyVolumeHelp,
+              get: () => _c.read(steadyVolumeProvider),
+              set: (v) async {
+                await _c.read(steadyVolumeProvider.notifier).set(_bool(v) ?? false);
+                return null;
+              },
+            ),
       ]),
       ...await _systemExtras(),
       if (parts.radio)

@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +10,28 @@ import 'providers.dart';
 import 'system_providers.dart';
 
 final displayServiceProvider = Provider<DisplayService>((ref) => DisplayService());
+
+/// "Gleichbleibende Lautstärke": passed on to the native side when it's read
+/// (the app's start, also after a restored backup) and when it changes.
+class SteadyVolumeNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    ref.watch(settingsRepositoryProvider).getSteadyVolume().then((v) {
+      if (!ref.mounted) return;
+      state = v;
+      unawaited(ref.read(displayServiceProvider).setSteadyVolume(v));
+    });
+    return false;
+  }
+
+  Future<void> set(bool value) async {
+    state = value;
+    await ref.read(settingsRepositoryProvider).setSteadyVolume(value);
+    await ref.read(displayServiceProvider).setSteadyVolume(value);
+  }
+}
+
+final steadyVolumeProvider = NotifierProvider<SteadyVolumeNotifier, bool>(SteadyVolumeNotifier.new);
 
 /// The display stays on while a part (Radio, TV, Filme ...) is in front -
 /// only on Home the device's screensaver and standby may come.

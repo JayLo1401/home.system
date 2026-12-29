@@ -133,6 +133,7 @@ class SettingsRepository {
   static const _keyRtlSdrMode = 'rtl_sdr_mode'; // 'own' | 'external'
   static const _keyDabSortMode = 'dab_sort_mode'; // 'grouped' | 'ensemble' | 'alphabet'
   static const _keyShowClockDate = 'show_clock_date';
+  static const _keySteadyVolume = 'steady_volume';
   // Before "Funk anzeigen": one toggle each for CB, amateur and military
   // radio - only read once more, to carry them over (see getFunkEnabled).
   static const _keyCbEnabled = 'cb_enabled';
@@ -441,6 +442,11 @@ class SettingsRepository {
   Future<bool> getShowClockDate() async => (await _db.getSetting(_keyShowClockDate)) == 'true';
 
   Future<void> setShowClockDate(bool value) => _db.setSetting(_keyShowClockDate, '$value');
+
+  /// "Gleichbleibende Lautstärke" (Android, see SteadyVolume.kt) - off by default.
+  Future<bool> getSteadyVolume() async => (await _db.getSetting(_keySteadyVolume)) == 'true';
+
+  Future<void> setSteadyVolume(bool value) => _db.setSetting(_keySteadyVolume, '$value');
 
   /// "Funk anzeigen": the listening bands, aircraft, sensors and band scan
   /// (the top bar's "Funk" window) - off by default, they're for the

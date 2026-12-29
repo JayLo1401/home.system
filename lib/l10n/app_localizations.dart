@@ -9070,6 +9070,30 @@ abstract class AppLocalizations {
   /// **'{part} ist ausgeschaltet - unter System → Teile von Home System einschalten.'**
   String settingsPartOff(String part);
 
+  /// No description provided for @settingsSoundHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Ton'**
+  String get settingsSoundHeading;
+
+  /// No description provided for @settingsSteadyVolume.
+  ///
+  /// In de, this message translates to:
+  /// **'Gleichbleibende Lautstärke'**
+  String get settingsSteadyVolume;
+
+  /// No description provided for @settingsSteadyVolumeHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Hilft, wenn der Ton bei gleicher Lautstärkestufe plötzlich leiser wird, z. B. nach Tastentönen oder dem Öffnen einer anderen App - behebt eventuell Audioprobleme bei Xiaomi-TV-Boxen. Der Ton ist damit von Anfang an leiser, einfach etwas lauter drehen. Ausschalten wirkt erst nach einem Neustart des Geräts.'**
+  String get settingsSteadyVolumeHelp;
+
+  /// No description provided for @settingsAreaAndroidSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Einstellungen des Geräts: Netzwerk, Bild und Ton, Apps, Konten'**
+  String get settingsAreaAndroidSubtitle;
+
   /// No description provided for @settingsAreaSystemSubtitle.
   ///
   /// In de, this message translates to:

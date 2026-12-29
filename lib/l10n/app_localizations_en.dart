@@ -5355,6 +5355,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsSoundHeading => 'Sound';
+
+  @override
+  String get settingsSteadyVolume => 'Steady volume';
+
+  @override
+  String get settingsSteadyVolumeHelp =>
+      'Helps when the sound suddenly gets quieter at the same volume step, e.g. after key sounds or opening another app - may fix audio problems on Xiaomi TV boxes. The sound is quieter from the start then, just turn it up a little. Switching it off takes effect after the device restarts.';
+
+  @override
+  String get settingsAreaAndroidSubtitle =>
+      'The device\'s own settings: network, display and sound, apps, accounts';
+
+  @override
   String get settingsAreaSystemSubtitle =>
       'Radio & TV on/off, device name, NAS, start, Home, Home button, permissions, display, backup, updates';
 

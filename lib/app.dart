@@ -66,6 +66,8 @@ class HomeSystemApp extends ConsumerWidget {
     ref.watch(tvGuideKeyControllerProvider);
     // TV: the screen's refresh rate (its setting read from the start).
     ref.watch(screenFrameRateProvider);
+    // "Gleichbleibende Lautstärke", when switched on.
+    ref.watch(steadyVolumeProvider);
     // The display stays on in Radio, TV, ... - not on Home.
     ref.watch(keepAwakeInPartsProvider);
     return MaterialApp(

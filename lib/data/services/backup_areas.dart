@@ -54,6 +54,7 @@ const backupAreaKeys = <String, BackupArea>{
   'remote_keys': BackupArea.system,
   'auto_update': BackupArea.system,
   'show_clock_date': BackupArea.system,
+  'steady_volume': BackupArea.system,
   'enigma2': BackupArea.tv,
   // The Haussteuerung's own part switch is a system setting like the others.
   'part_dashboard_enabled': BackupArea.system,
