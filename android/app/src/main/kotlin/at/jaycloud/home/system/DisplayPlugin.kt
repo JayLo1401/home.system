@@ -243,9 +243,8 @@ class DisplayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
             "setVolume" -> {
                 try {
                     val audio = appContext.getSystemService(AudioManager::class.java)
-                    val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                    val percent = (call.argument<Int>("percent") ?: 0).coerceIn(0, 100)
-                    audio.setStreamVolume(AudioManager.STREAM_MUSIC, (percent * max + 50) / 100, 0)
+                    val step = volumeStep(audio, call.argument<Int>("percent") ?: 0)
+                    audio.setStreamVolume(AudioManager.STREAM_MUSIC, step, 0)
                     result.success(true)
                 } catch (e: Exception) {
                     Log.w(TAG, "can't set the volume", e)
@@ -258,6 +257,25 @@ class DisplayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
                     SteadyVolume.setEnabled(appContext, call.argument<Boolean>("on") ?: false)
                 } catch (e: Exception) {
                     Log.w(TAG, "can't set the steady volume", e)
+                }
+                result.success(null)
+            }
+            // "Startlautstärke" (see StartVolume).
+            "setStartVolume" -> {
+                try {
+                    val percent = call.argument<Int>("percent")
+                    if (percent != null) StartVolume.configure(appContext, call.argument<Boolean>("on") ?: false, percent)
+                } catch (e: Exception) {
+                    Log.w(TAG, "can't keep the start volume", e)
+                }
+                result.success(null)
+            }
+            // The user ends the app in its settings.
+            "quitting" -> {
+                try {
+                    StartVolume.onQuit(appContext)
+                } catch (e: Exception) {
+                    Log.w(TAG, "quitting", e)
                 }
                 result.success(null)
             }
@@ -427,6 +445,10 @@ class DisplayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
     companion object {
         private const val TAG = "DisplayPlugin"
         private const val REQUEST_CAMERA = 4712
+
+        /** [percent] as a step of the media volume. */
+        fun volumeStep(audio: AudioManager, percent: Int): Int =
+            (percent.coerceIn(0, 100) * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) + 50) / 100
 
         /** After waking by motion: away with a lock screen without PIN (one with a PIN stays). */
         fun dismissKeyguard(activity: Activity) {

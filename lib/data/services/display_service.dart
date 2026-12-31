@@ -157,6 +157,14 @@ class DisplayService {
   /// side too, it's set before Dart runs.
   Future<void> setSteadyVolume(bool on) => _invoke<void>('setSteadyVolume', {'on': on});
 
+  /// "Startlautstärke" (see StartVolume.kt) - kept on the native side too,
+  /// it's set before Dart runs. Doesn't change the volume now.
+  Future<void> setStartVolume({required bool on, required int percent}) =>
+      _invoke<void>('setStartVolume', {'on': on, 'percent': percent});
+
+  /// The user ends the app: its next start is a new one (start volume).
+  Future<void> quitting() => _invoke<void>('quitting');
+
   /// Pictures of the camera for Home Assistant on/off ([cameraFrames]).
   Future<void> setCameraSharing(bool on) => _invoke<void>('setCameraSharing', {'on': on});
 

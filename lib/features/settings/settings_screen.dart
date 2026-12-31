@@ -783,6 +783,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final repo = ref.read(settingsRepositoryProvider);
     final launcher = ref.watch(launcherSettingsProvider);
     final parts = ref.watch(systemPartsProvider);
+    final startVolume = ref.watch(startVolumeProvider);
     final deviceName = ref.watch(deviceNameProvider);
     final nasConfig = ref.watch(nasSettingsProvider).value?.config;
     final adminUrl = _adminUrls.isEmpty ? null : _adminUrls.join(' ${l.settingsOr} ');
@@ -1417,6 +1418,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
                 child: Text(l.settingsSteadyVolumeHelp, style: const TextStyle(color: Colors.white60)),
               ),
+              const SizedBox(height: 16),
+              tileToggle(l.settingsStartVolume, startVolume.on, (v) => ref.read(startVolumeProvider.notifier).set(on: v)),
+              if (startVolume.on)
+                scaleRow(
+                  label: l.settingsStartVolumeLevel,
+                  valueLabel: l.settingsPercent(startVolume.percent),
+                  onChange: (d) => ref.read(startVolumeProvider.notifier).set(percent: startVolume.percent + d * 5),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                child: Text(l.settingsStartVolumeHelp, style: const TextStyle(color: Colors.white60)),
+              ),
             ],
             ],
             if (section == SettingsSection.radio) ...[
@@ -1640,6 +1653,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await (await ref.read(radioAudioHandlerProvider.future)).stop();
     } catch (_) {}
     if (Platform.isAndroid) {
+      await ref.read(displayServiceProvider).quitting();
       await SystemNavigator.pop();
     } else {
       HrdabDesktop.shutdownIfStarted();

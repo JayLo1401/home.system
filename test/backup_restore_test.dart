@@ -109,6 +109,8 @@ void main() {
     test('every key lands in one area - exact keys, longest prefix, else Sonstiges', () {
       expect(backupAreaOf('language'), BackupArea.system);
       expect(backupAreaOf('part_tv_enabled'), BackupArea.system);
+      expect(backupAreaOf('start_volume'), BackupArea.system);
+      expect(backupAreaOf('start_volume_percent'), BackupArea.system);
       expect(backupAreaOf('part_dashboard_enabled'), BackupArea.system);
       expect(backupAreaOf('launcher_tiles'), BackupArea.system);
       expect(backupAreaOf('launcher_bg_url'), BackupArea.weather);

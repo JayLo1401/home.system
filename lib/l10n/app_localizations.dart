@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -9087,6 +9084,24 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Hilft, wenn der Ton bei gleicher Lautstärkestufe plötzlich leiser wird, z. B. nach Tastentönen oder dem Öffnen einer anderen App - behebt eventuell Audioprobleme bei Xiaomi-TV-Boxen. Der Ton ist damit von Anfang an leiser, einfach etwas lauter drehen. Ausschalten wirkt erst nach einem Neustart des Geräts.'**
   String get settingsSteadyVolumeHelp;
+
+  /// No description provided for @settingsStartVolume.
+  ///
+  /// In de, this message translates to:
+  /// **'Startlautstärke'**
+  String get settingsStartVolume;
+
+  /// No description provided for @settingsStartVolumeLevel.
+  ///
+  /// In de, this message translates to:
+  /// **'Lautstärke beim Start'**
+  String get settingsStartVolumeLevel;
+
+  /// No description provided for @settingsStartVolumeHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Stellt die Lautstärke des Geräts beim Start von Home System einmal ein, noch bevor etwas zu spielen beginnt - nach dem Einschalten oder Neustart des Geräts und wenn Home System vorher beendet wurde. Die Home-Taste, ein Wechsel zwischen Apps und der Standby ändern die Lautstärke nicht. Wirkt ab dem nächsten Start.'**
+  String get settingsStartVolumeHelp;
 
   /// No description provided for @settingsAreaAndroidSubtitle.
   ///

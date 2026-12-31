@@ -33,6 +33,29 @@ class SteadyVolumeNotifier extends Notifier<bool> {
 
 final steadyVolumeProvider = NotifierProvider<SteadyVolumeNotifier, bool>(SteadyVolumeNotifier.new);
 
+/// "Startlautstärke": passed on to the native side like [steadyVolumeProvider],
+/// which sets it at the next start - changing it here doesn't change the volume.
+class StartVolumeNotifier extends Notifier<StartVolume> {
+  @override
+  StartVolume build() {
+    ref.watch(settingsRepositoryProvider).getStartVolume().then((v) {
+      if (!ref.mounted) return;
+      state = v;
+      unawaited(ref.read(displayServiceProvider).setStartVolume(on: v.on, percent: v.percent));
+    });
+    return SettingsRepository.defaultStartVolume;
+  }
+
+  Future<void> set({bool? on, int? percent}) async {
+    final next = (on: on ?? state.on, percent: (percent ?? state.percent).clamp(0, 100));
+    state = next;
+    await ref.read(settingsRepositoryProvider).setStartVolume(next);
+    await ref.read(displayServiceProvider).setStartVolume(on: next.on, percent: next.percent);
+  }
+}
+
+final startVolumeProvider = NotifierProvider<StartVolumeNotifier, StartVolume>(StartVolumeNotifier.new);
+
 /// The display stays on while a part (Radio, TV, Filme ...) is in front -
 /// only on Home the device's screensaver and standby may come.
 final keepAwakeInPartsProvider = Provider<void>((ref) {

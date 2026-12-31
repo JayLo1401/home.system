@@ -68,6 +68,8 @@ class HomeSystemApp extends ConsumerWidget {
     ref.watch(screenFrameRateProvider);
     // "Gleichbleibende Lautstärke", when switched on.
     ref.watch(steadyVolumeProvider);
+    // "Startlautstärke", when switched on.
+    ref.watch(startVolumeProvider);
     // The display stays on in Radio, TV, ... - not on Home.
     ref.watch(keepAwakeInPartsProvider);
     return MaterialApp(

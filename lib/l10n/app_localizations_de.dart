@@ -5361,6 +5361,16 @@ class AppLocalizationsDe extends AppLocalizations {
       'Hilft, wenn der Ton bei gleicher Lautstärkestufe plötzlich leiser wird, z. B. nach Tastentönen oder dem Öffnen einer anderen App - behebt eventuell Audioprobleme bei Xiaomi-TV-Boxen. Der Ton ist damit von Anfang an leiser, einfach etwas lauter drehen. Ausschalten wirkt erst nach einem Neustart des Geräts.';
 
   @override
+  String get settingsStartVolume => 'Startlautstärke';
+
+  @override
+  String get settingsStartVolumeLevel => 'Lautstärke beim Start';
+
+  @override
+  String get settingsStartVolumeHelp =>
+      'Stellt die Lautstärke des Geräts beim Start von Home System einmal ein, noch bevor etwas zu spielen beginnt - nach dem Einschalten oder Neustart des Geräts und wenn Home System vorher beendet wurde. Die Home-Taste, ein Wechsel zwischen Apps und der Standby ändern die Lautstärke nicht. Wirkt ab dem nächsten Start.';
+
+  @override
   String get settingsAreaAndroidSubtitle =>
       'Einstellungen des Geräts: Netzwerk, Bild und Ton, Apps, Konten';
 

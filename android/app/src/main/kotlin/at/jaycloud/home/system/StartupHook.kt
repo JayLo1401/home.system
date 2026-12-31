@@ -10,7 +10,7 @@ import android.util.Log
  * Runs at every start of the app's process, whoever starts it - also when only the media
  * service is started (at power-on Google TV starts it before anything else; see
  * HomeButtonService.ensureRunning and TvPlayer.prepare). Keeps the Home key's service on
- * and sets the steady volume ([SteadyVolume]).
+ * and sets the steady volume ([SteadyVolume]) and, after power-on, the start volume ([StartVolume]).
  * Holds no data.
  */
 class StartupHook : ContentProvider() {
@@ -24,6 +24,11 @@ class StartupHook : ContentProvider() {
             context?.let { SteadyVolume.start(it) }
         } catch (e: Exception) {
             Log.w("StartupHook", "SteadyVolume", e)
+        }
+        try {
+            context?.let { StartVolume.onProcessStart(it) }
+        } catch (e: Exception) {
+            Log.w("StartupHook", "StartVolume", e)
         }
         return true
     }

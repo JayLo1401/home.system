@@ -5365,6 +5365,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Helps when the sound suddenly gets quieter at the same volume step, e.g. after key sounds or opening another app - may fix audio problems on Xiaomi TV boxes. The sound is quieter from the start then, just turn it up a little. Switching it off takes effect after the device restarts.';
 
   @override
+  String get settingsStartVolume => 'Start volume';
+
+  @override
+  String get settingsStartVolumeLevel => 'Volume at the start';
+
+  @override
+  String get settingsStartVolumeHelp =>
+      'Sets the device\'s volume once when Home System starts, before anything plays - after the device was switched on or restarted, and when Home System had been quit before. The Home button, switching between apps and standby don\'t change the volume. Takes effect from the next start.';
+
+  @override
   String get settingsAreaAndroidSubtitle =>
       'The device\'s own settings: network, display and sound, apps, accounts';
 

@@ -46,6 +46,11 @@ class MainActivity : AudioServiceActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         CrashGuard.install()
         createdAt = SystemClock.elapsedRealtime()
+        // Before super: that starts Flutter, and with it whatever plays by itself.
+        StartVolume.onOpened(
+            this,
+            asSwitch = isHomeIntent(intent) || intent?.getBooleanExtra(EXTRA_OPEN_GUIDE, false) == true,
+        )
         super.onCreate(savedInstanceState)
         current = java.lang.ref.WeakReference(this)
         HomeButtonService.ensureRunning(this)

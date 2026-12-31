@@ -47,6 +47,9 @@ class RtlTcpServers {
 
 enum AutostartMode { lastStation, fixedStation }
 
+/// "Startlautstärke": whether it's set at the start, and to what.
+typedef StartVolume = ({bool on, int percent});
+
 /// How "Alle DAB+ Sender" (FavoritesSidebar's DAB-Sender tab and
 /// DabStationsScreen) is ordered - grouped by ensemble/multiplex first (the
 /// previous, only behaviour) so stations sharing one transmitter/frequency
@@ -134,6 +137,8 @@ class SettingsRepository {
   static const _keyDabSortMode = 'dab_sort_mode'; // 'grouped' | 'ensemble' | 'alphabet'
   static const _keyShowClockDate = 'show_clock_date';
   static const _keySteadyVolume = 'steady_volume';
+  static const _keyStartVolume = 'start_volume';
+  static const _keyStartVolumePercent = 'start_volume_percent';
   // Before "Funk anzeigen": one toggle each for CB, amateur and military
   // radio - only read once more, to carry them over (see getFunkEnabled).
   static const _keyCbEnabled = 'cb_enabled';
@@ -447,6 +452,22 @@ class SettingsRepository {
   Future<bool> getSteadyVolume() async => (await _db.getSetting(_keySteadyVolume)) == 'true';
 
   Future<void> setSteadyVolume(bool value) => _db.setSetting(_keySteadyVolume, '$value');
+
+  static const StartVolume defaultStartVolume = (on: false, percent: 40);
+
+  /// "Startlautstärke" (Android, see StartVolume.kt) - off by default.
+  Future<StartVolume> getStartVolume() async {
+    final percent = int.tryParse(await _db.getSetting(_keyStartVolumePercent) ?? '');
+    return (
+      on: (await _db.getSetting(_keyStartVolume)) == 'true',
+      percent: (percent ?? defaultStartVolume.percent).clamp(0, 100),
+    );
+  }
+
+  Future<void> setStartVolume(StartVolume value) async {
+    await _db.setSetting(_keyStartVolumePercent, '${value.percent}');
+    await _db.setSetting(_keyStartVolume, '${value.on}');
+  }
 
   /// "Funk anzeigen": the listening bands, aircraft, sensors and band scan
   /// (the top bar's "Funk" window) - off by default, they're for the

@@ -375,7 +375,7 @@ class AdminSettings implements AdminSettingsSource {
               return null;
             },
           ),
-          if (DisplayService.supported)
+          if (DisplayService.supported) ...[
             _Setting(
               id: 'steadyVolume',
               label: l.settingsSteadyVolume,
@@ -387,6 +387,33 @@ class AdminSettings implements AdminSettingsSource {
                 return null;
               },
             ),
+            _Setting(
+              id: 'startVolume',
+              label: l.settingsStartVolume,
+              type: 'bool',
+              help: l.settingsStartVolumeHelp,
+              get: () => _c.read(startVolumeProvider).on,
+              set: (v) async {
+                await _c.read(startVolumeProvider.notifier).set(on: _bool(v) ?? false);
+                return null;
+              },
+            ),
+            _Setting(
+              id: 'startVolumePercent',
+              label: l.settingsStartVolumeLevel,
+              type: 'int',
+              help: '%',
+              min: 0,
+              max: 100,
+              get: () => _c.read(startVolumeProvider).percent,
+              set: (v) async {
+                final p = _int(v);
+                if (p == null || p < 0 || p > 100) return l.adminInvalidValue;
+                await _c.read(startVolumeProvider.notifier).set(percent: p);
+                return null;
+              },
+            ),
+          ],
       ]),
       ...await _systemExtras(),
       if (parts.radio)
