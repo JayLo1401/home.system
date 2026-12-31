@@ -38,6 +38,7 @@ import '../tv/tv_reminder_providers.dart' show tvReminderLeadProvider;
 import '../tv/tv_timeshift.dart' show TvTimeshiftMode, tvTimeshiftProvider, tvTimeshiftModeLabel;
 import 'tv_recording_settings_screen.dart';
 import '../tv/iptv_providers.dart';
+import 'audio_input_screen.dart';
 import 'ha_settings_screen.dart';
 import 'iptv_settings_screen.dart';
 import '../browser/browser_channel.dart';
@@ -1429,6 +1430,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
                 child: Text(l.settingsStartVolumeHelp, style: const TextStyle(color: Colors.white60)),
+              ),
+              const SizedBox(height: 16),
+              FocusTraversalOrder(
+                order: NumericFocusOrder(nextOrder()),
+                child: _TvNavTile(
+                  label: l.settingsAudioInput,
+                  icon: Icons.settings_input_component,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const AudioInputScreen()),
+                  ),
+                ),
               ),
             ],
             ],

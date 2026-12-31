@@ -13,7 +13,10 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <!-- Musik: the visualisation reads the playing sound (android.media.audiofx.Visualizer
-         needs these) - only when "follows the music" is switched on; the microphone is never used. -->
+         needs these) - only when "follows the music" is switched on. "Audioeingang testen"
+         measures the level at a sound card's line in or a microphone (AudioInputPlugin), only
+         while its page is open; nothing is recorded. TV boxes have no microphone - not required. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 

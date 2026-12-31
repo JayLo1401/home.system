@@ -244,6 +244,9 @@ direkt dessen Bereich.
   Jay extended Stick-Name, Standort und Antenne; Geräteliste/Berechtigungen für
   USB).
 - Kacheleinstellungen (siehe oben), Standort, UI-Skalierung, Uhrzeit-Datum-Anzeige.
+- Ton (System): gleichbleibende Lautstärke, Startlautstärke und „Audioeingang
+  testen“ - ein Pegelmesser für den Line-In oder das Mikrofon einer
+  USB-Soundkarte (nur Anzeige, keine Wiedergabe, keine Aufnahme).
 - Backup & Wiederherstellung.
 
 DAB+-Sendersuche und -verwaltung (Suchlauf, alle gefundenen Sender, Logos)

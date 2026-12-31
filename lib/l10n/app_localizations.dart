@@ -4990,7 +4990,7 @@ abstract class AppLocalizations {
   /// No description provided for @permissionsRecordAudioWhy.
   ///
   /// In de, this message translates to:
-  /// **'Nur für die Musik-Visualisierung („Folgt der Musik“): Sie liest das Frequenzspektrum der eigenen Wiedergabe. Android nennt das „Audio aufnehmen“ und spricht vom Mikrofon - das Mikrofon wird aber nie benutzt, es wird nichts aufgenommen oder gespeichert.'**
+  /// **'Für die Musik-Visualisierung („Folgt der Musik“): Sie liest das Frequenzspektrum der eigenen Wiedergabe, nicht das Mikrofon. Und für „Audioeingang testen“ (Einstellungen → System → Ton): Solange diese Seite offen ist, wird der Pegel am gewählten Eingang gemessen. Es wird nichts aufgenommen oder gespeichert.'**
   String get permissionsRecordAudioWhy;
 
   /// No description provided for @permissionsUsbTitle.
@@ -9102,6 +9102,222 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Stellt die Lautstärke des Geräts beim Start von Home System einmal ein, noch bevor etwas zu spielen beginnt - nach dem Einschalten oder Neustart des Geräts und wenn Home System vorher beendet wurde. Die Home-Taste, ein Wechsel zwischen Apps und der Standby ändern die Lautstärke nicht. Wirkt ab dem nächsten Start.'**
   String get settingsStartVolumeHelp;
+
+  /// No description provided for @settingsAudioInput.
+  ///
+  /// In de, this message translates to:
+  /// **'Audioeingang testen'**
+  String get settingsAudioInput;
+
+  /// No description provided for @settingsAudioInputIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeigt, ob an der USB-Soundkarte (Line-In oder Mikrofon) ein Signal ankommt. Der Ton wird nur gemessen - nicht wiedergegeben und nicht gespeichert.'**
+  String get settingsAudioInputIntro;
+
+  /// No description provided for @settingsAudioInputNoPermission.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Berechtigung „Audio aufnehmen“ fehlt - ohne sie kann der Eingang nicht gemessen werden.'**
+  String get settingsAudioInputNoPermission;
+
+  /// No description provided for @settingsAudioInputAllow.
+  ///
+  /// In de, this message translates to:
+  /// **'Berechtigung erteilen'**
+  String get settingsAudioInputAllow;
+
+  /// No description provided for @settingsAudioInputNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Audioeingang gefunden. Soundkarte anstecken - sie wird von selbst erkannt.'**
+  String get settingsAudioInputNone;
+
+  /// No description provided for @settingsAudioInputNoUsb.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine USB-Soundkarte mit Eingang erkannt.'**
+  String get settingsAudioInputNoUsb;
+
+  /// No description provided for @settingsAudioInputRetry.
+  ///
+  /// In de, this message translates to:
+  /// **'Erneut versuchen'**
+  String get settingsAudioInputRetry;
+
+  /// No description provided for @settingsAudioInputChoose.
+  ///
+  /// In de, this message translates to:
+  /// **'Eingang'**
+  String get settingsAudioInputChoose;
+
+  /// No description provided for @settingsAudioInputActive.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktiver Eingang'**
+  String get settingsAudioInputActive;
+
+  /// No description provided for @settingsAudioInputFormat.
+  ///
+  /// In de, this message translates to:
+  /// **'Format'**
+  String get settingsAudioInputFormat;
+
+  /// No description provided for @settingsAudioInputFormatValue.
+  ///
+  /// In de, this message translates to:
+  /// **'{rate} kHz · {channels}'**
+  String settingsAudioInputFormatValue(String rate, String channels);
+
+  /// No description provided for @settingsAudioInputChannelsMono.
+  ///
+  /// In de, this message translates to:
+  /// **'1 Kanal (Mono)'**
+  String get settingsAudioInputChannelsMono;
+
+  /// No description provided for @settingsAudioInputChannelsStereo.
+  ///
+  /// In de, this message translates to:
+  /// **'2 Kanäle (Stereo)'**
+  String get settingsAudioInputChannelsStereo;
+
+  /// No description provided for @settingsAudioInputChannels.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Kanäle'**
+  String settingsAudioInputChannels(int count);
+
+  /// No description provided for @settingsAudioInputDeviceFormat.
+  ///
+  /// In de, this message translates to:
+  /// **'Gerät liefert'**
+  String get settingsAudioInputDeviceFormat;
+
+  /// No description provided for @settingsAudioInputSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Android-Quelle'**
+  String get settingsAudioInputSource;
+
+  /// No description provided for @settingsAudioInputOnlyMono.
+  ///
+  /// In de, this message translates to:
+  /// **'Stereo ist an diesem Eingang nicht möglich - gemessen wird in Mono.'**
+  String get settingsAudioInputOnlyMono;
+
+  /// No description provided for @settingsAudioInputOther.
+  ///
+  /// In de, this message translates to:
+  /// **'Android verwendet nicht den gewählten Eingang ({name}), sondern den oben genannten.'**
+  String settingsAudioInputOther(String name);
+
+  /// No description provided for @settingsAudioInputMono.
+  ///
+  /// In de, this message translates to:
+  /// **'Mono'**
+  String get settingsAudioInputMono;
+
+  /// No description provided for @settingsAudioInputLeft.
+  ///
+  /// In de, this message translates to:
+  /// **'Links'**
+  String get settingsAudioInputLeft;
+
+  /// No description provided for @settingsAudioInputRight.
+  ///
+  /// In de, this message translates to:
+  /// **'Rechts'**
+  String get settingsAudioInputRight;
+
+  /// No description provided for @settingsAudioInputValue.
+  ///
+  /// In de, this message translates to:
+  /// **'{rms} · Spitze {peak}'**
+  String settingsAudioInputValue(String rms, String peak);
+
+  /// No description provided for @settingsAudioInputOpening.
+  ///
+  /// In de, this message translates to:
+  /// **'Eingang wird geöffnet …'**
+  String get settingsAudioInputOpening;
+
+  /// No description provided for @settingsAudioInputWaiting.
+  ///
+  /// In de, this message translates to:
+  /// **'Warte auf ein Signal …'**
+  String get settingsAudioInputWaiting;
+
+  /// No description provided for @settingsAudioInputSignal.
+  ///
+  /// In de, this message translates to:
+  /// **'Signal kommt an'**
+  String get settingsAudioInputSignal;
+
+  /// No description provided for @settingsAudioInputNoSignal.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Signal'**
+  String get settingsAudioInputNoSignal;
+
+  /// No description provided for @settingsAudioInputClipped.
+  ///
+  /// In de, this message translates to:
+  /// **'ÜBERSTEUERT'**
+  String get settingsAudioInputClipped;
+
+  /// No description provided for @settingsAudioInputSilenced.
+  ///
+  /// In de, this message translates to:
+  /// **'Android liefert nur Stille: Mikrofonzugriff in den Android-Einstellungen unter Datenschutz einschalten - oder eine andere App benutzt den Eingang gerade.'**
+  String get settingsAudioInputSilenced;
+
+  /// No description provided for @settingsAudioInputOpenFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Eingang lässt sich nicht öffnen.'**
+  String get settingsAudioInputOpenFailed;
+
+  /// No description provided for @settingsAudioInputNoData.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Eingang ist offen, liefert aber keine Daten.'**
+  String get settingsAudioInputNoData;
+
+  /// No description provided for @settingsAudioInputBroken.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Verbindung zum Eingang ist abgebrochen.'**
+  String get settingsAudioInputBroken;
+
+  /// No description provided for @settingsAudioInputTypeUsb.
+  ///
+  /// In de, this message translates to:
+  /// **'USB-Audiogerät'**
+  String get settingsAudioInputTypeUsb;
+
+  /// No description provided for @settingsAudioInputTypeUsbHeadset.
+  ///
+  /// In de, this message translates to:
+  /// **'USB-Headset'**
+  String get settingsAudioInputTypeUsbHeadset;
+
+  /// No description provided for @settingsAudioInputTypeMic.
+  ///
+  /// In de, this message translates to:
+  /// **'Eingebautes Mikrofon'**
+  String get settingsAudioInputTypeMic;
+
+  /// No description provided for @settingsAudioInputTypeHeadset.
+  ///
+  /// In de, this message translates to:
+  /// **'Headset'**
+  String get settingsAudioInputTypeHeadset;
+
+  /// No description provided for @settingsAudioInputTypeOther.
+  ///
+  /// In de, this message translates to:
+  /// **'Typ {type}'**
+  String settingsAudioInputTypeOther(int type);
 
   /// No description provided for @settingsAreaAndroidSubtitle.
   ///

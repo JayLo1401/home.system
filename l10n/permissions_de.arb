@@ -34,7 +34,7 @@
   "permissionsAllFilesTitle": "Zugriff auf alle Dateien",
   "permissionsAllFilesWhy": "Nur für Backups: Neue Backups im Ordner Download/HomeSystem gehen auch ohne. Diesen Zugriff braucht Home System erst, um nach einer Neuinstallation die Backups der früheren Installation zu finden - es liest dort nur seine eigenen Backup-Dateien.",
   "permissionsRecordAudioTitle": "Audio aufnehmen",
-  "permissionsRecordAudioWhy": "Nur für die Musik-Visualisierung („Folgt der Musik“): Sie liest das Frequenzspektrum der eigenen Wiedergabe. Android nennt das „Audio aufnehmen“ und spricht vom Mikrofon - das Mikrofon wird aber nie benutzt, es wird nichts aufgenommen oder gespeichert.",
+  "permissionsRecordAudioWhy": "Für die Musik-Visualisierung („Folgt der Musik“): Sie liest das Frequenzspektrum der eigenen Wiedergabe, nicht das Mikrofon. Und für „Audioeingang testen“ (Einstellungen → System → Ton): Solange diese Seite offen ist, wird der Pegel am gewählten Eingang gemessen. Es wird nichts aufgenommen oder gespeichert.",
   "permissionsUsbTitle": "USB-Stick für DAB+ und UKW",
   "permissionsUsbWhy": "Steckt man einen RTL-SDR-Stick an, fragt Android einmal, ob Home System ihn verwenden darf. Einfach „OK“ wählen (wenn angeboten, mit „Immer“) - Home System verwendet nur diesen Stick.",
   "permissionsNotificationsTitle": "Benachrichtigungen",

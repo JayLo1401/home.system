@@ -26,6 +26,8 @@ class MainActivity : AudioServiceActivity() {
         flutterEngine.plugins.add(DisplayPlugin())
         // Musik: the visualisation follows the sound (only with RECORD_AUDIO, an opt-in setting).
         flutterEngine.plugins.add(MusicVisualizerPlugin())
+        // "Audioeingang testen": the level at a sound card's line in.
+        flutterEngine.plugins.add(AudioInputPlugin())
         flutterEngine.plugins.add(PermissionsPlugin())
         flutterEngine.plugins.add(at.jaycloud.home.system.browser.BrowserPlugin())
         // Filme: DVD images (ISO) with their menus through libVLC.

@@ -2872,7 +2872,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get permissionsRecordAudioWhy =>
-      'Only for the music visualisation (“Follows the music”): it reads the frequency spectrum of the app\'s own playback. Android calls that “record audio” and mentions the microphone - but the microphone is never used, nothing is recorded or stored.';
+      'For the music visualisation (“Follows the music”): it reads the frequency spectrum of the app\'s own playback, not the microphone. And for “Test audio input” (Settings → System → Sound): while that page is open, the level at the chosen input is measured. Nothing is recorded or stored.';
 
   @override
   String get permissionsUsbTitle => 'USB stick for DAB+ and FM';
@@ -5373,6 +5373,132 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsStartVolumeHelp =>
       'Sets the device\'s volume once when Home System starts, before anything plays - after the device was switched on or restarted, and when Home System had been quit before. The Home button, switching between apps and standby don\'t change the volume. Takes effect from the next start.';
+
+  @override
+  String get settingsAudioInput => 'Test audio input';
+
+  @override
+  String get settingsAudioInputIntro =>
+      'Shows whether a signal arrives at the USB sound card (line in or microphone). The sound is only measured - neither played back nor stored.';
+
+  @override
+  String get settingsAudioInputNoPermission =>
+      'The “Record audio” permission is missing - the input can\'t be measured without it.';
+
+  @override
+  String get settingsAudioInputAllow => 'Allow';
+
+  @override
+  String get settingsAudioInputNone =>
+      'No audio input found. Plug in the sound card - it is recognised by itself.';
+
+  @override
+  String get settingsAudioInputNoUsb =>
+      'No USB sound card with an input recognised.';
+
+  @override
+  String get settingsAudioInputRetry => 'Try again';
+
+  @override
+  String get settingsAudioInputChoose => 'Input';
+
+  @override
+  String get settingsAudioInputActive => 'Active input';
+
+  @override
+  String get settingsAudioInputFormat => 'Format';
+
+  @override
+  String settingsAudioInputFormatValue(String rate, String channels) {
+    return '$rate kHz · $channels';
+  }
+
+  @override
+  String get settingsAudioInputChannelsMono => '1 channel (mono)';
+
+  @override
+  String get settingsAudioInputChannelsStereo => '2 channels (stereo)';
+
+  @override
+  String settingsAudioInputChannels(int count) {
+    return '$count channels';
+  }
+
+  @override
+  String get settingsAudioInputDeviceFormat => 'Device delivers';
+
+  @override
+  String get settingsAudioInputSource => 'Android source';
+
+  @override
+  String get settingsAudioInputOnlyMono =>
+      'Stereo isn\'t possible at this input - measured in mono.';
+
+  @override
+  String settingsAudioInputOther(String name) {
+    return 'Android isn\'t using the chosen input ($name) but the one named above.';
+  }
+
+  @override
+  String get settingsAudioInputMono => 'Mono';
+
+  @override
+  String get settingsAudioInputLeft => 'Left';
+
+  @override
+  String get settingsAudioInputRight => 'Right';
+
+  @override
+  String settingsAudioInputValue(String rms, String peak) {
+    return '$rms · peak $peak';
+  }
+
+  @override
+  String get settingsAudioInputOpening => 'Opening the input …';
+
+  @override
+  String get settingsAudioInputWaiting => 'Waiting for a signal …';
+
+  @override
+  String get settingsAudioInputSignal => 'Signal arrives';
+
+  @override
+  String get settingsAudioInputNoSignal => 'No signal';
+
+  @override
+  String get settingsAudioInputClipped => 'OVERDRIVEN';
+
+  @override
+  String get settingsAudioInputSilenced =>
+      'Android only gives silence: switch on microphone access in the Android settings under Privacy - or another app is using the input right now.';
+
+  @override
+  String get settingsAudioInputOpenFailed => 'The input can\'t be opened.';
+
+  @override
+  String get settingsAudioInputNoData =>
+      'The input is open but delivers no data.';
+
+  @override
+  String get settingsAudioInputBroken =>
+      'The connection to the input broke off.';
+
+  @override
+  String get settingsAudioInputTypeUsb => 'USB audio device';
+
+  @override
+  String get settingsAudioInputTypeUsbHeadset => 'USB headset';
+
+  @override
+  String get settingsAudioInputTypeMic => 'Built-in microphone';
+
+  @override
+  String get settingsAudioInputTypeHeadset => 'Headset';
+
+  @override
+  String settingsAudioInputTypeOther(int type) {
+    return 'Type $type';
+  }
 
   @override
   String get settingsAreaAndroidSubtitle =>

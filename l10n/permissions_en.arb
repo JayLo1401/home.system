@@ -34,7 +34,7 @@
   "permissionsAllFilesTitle": "All files access",
   "permissionsAllFilesWhy": "Only for backups: new backups in Download/HomeSystem work without it. Home System only needs this access to find an earlier installation's backups after reinstalling - and only reads its own backup files there.",
   "permissionsRecordAudioTitle": "Record audio",
-  "permissionsRecordAudioWhy": "Only for the music visualisation (“Follows the music”): it reads the frequency spectrum of the app's own playback. Android calls that “record audio” and mentions the microphone - but the microphone is never used, nothing is recorded or stored.",
+  "permissionsRecordAudioWhy": "For the music visualisation (“Follows the music”): it reads the frequency spectrum of the app's own playback, not the microphone. And for “Test audio input” (Settings → System → Sound): while that page is open, the level at the chosen input is measured. Nothing is recorded or stored.",
   "permissionsUsbTitle": "USB stick for DAB+ and FM",
   "permissionsUsbWhy": "When you plug in an RTL-SDR stick, Android asks once whether Home System may use it. Just choose “OK” (with “Always”, if offered) - Home System only uses that stick.",
   "permissionsNotificationsTitle": "Notifications",
